@@ -710,12 +710,14 @@ function parseInto(txt){
     const dr=line.match(/(女生|男生)\s*:\s*(.*)$/);
     if(dr){if(dr[2].trim())o[dr[1]==='女生'?'dressF':'dressM']=dr[2].trim();found++;continue}
     if(inSongs){const sm=line.match(/^\d{1,2}\s*[.、．)]\s*(.+)$/);if(sm){songs.push(sm[1].trim());continue}}
+    if(/^曲目(待定|未定)/.test(line)&&!o.songNote){o.songNote=line.replace(/^曲目/,'曲目');found++;continue}
     if(/^📌/.test(line)){notes.push(line.replace(/^📌\s*/,''));continue}
   }
   if(!found){const all=txt.trim(),first=lines.map(l=>l.trim()).find(Boolean)||'';
     o.title=first.slice(0,40);o.date=parseDate(all);const rest=lines.map(l=>l.trim()).filter(l=>l&&!/^[◦○●・]/.test(l));if(rest[0]===first)rest.shift();notes.splice(0,notes.length,rest.join('\n'));
     o.kind=/團練|上課|練習|複習/.test(all)?'practice':'ask'}
-  else if(bullets.length)o.kind=o.kind||'ask';
+  else if(!o.date){const dt=parseDate(o.title||'')||parseDate(txt);if(dt){o.date=dt;if(o.title)o.title=o.title.replace(/^\s*(\d{2,4}\s*[.\/年]\s*)?\d{1,2}\s*[\/.月]\s*\d{1,2}\s*日?\s*[（(]?[一二三四五六日]?[）)]?\s*/,'')||o.title}}
+  if(found&&bullets.length)o.kind=o.kind||'ask';
   else if(!o.kind&&/團練|上課|練習/.test(o.title||''))o.kind='practice';
   if(o.kind){$('#f_kind').value=o.kind;if(!S.more)$('#evForm').classList.toggle('simple',o.kind!=='show'&&!songs.length);$('#f_options').value=bullets.length?bullets.join('、'):DEF_OPTS[o.kind]}
   else if(bullets.length)$('#f_options').value=bullets.join('、');
