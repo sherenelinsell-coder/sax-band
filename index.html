@@ -593,15 +593,11 @@ function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e)+' '+
   L.push('目前：'+t.opts[0]+' '+t.go.length+' 人'+(t.guests?'（攜伴 '+t.guests+' 位）':'')+'、'+t.opts[1]+' '+t.lv.length+' 人');
   if(t.no.length)L.push('','還沒回覆的團員：',t.no.map(m=>m.name).join('、'),'','麻煩點連結回覆一下，謝謝 🙏');else L.push('','大家都回覆了，謝謝 🙏');
   L.push(evLink(e));return L.join('\n')}
-function msgSoon(e){const t=tally(e.id),L=['📅【活動提醒】'+whenWord(e)+'就是「'+e.title+'」囉！','',...basics(e)];
-  if(e.place)L.push('🗺 導航：https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.place));
+function msgSoon(e){const L=['📅【活動提醒】'+whenWord(e)+'就是「'+e.title+'」囉！','',...basics(e)];
   if(e.dressF||e.dressM)L.push(e.dressF&&e.dressF===e.dressM?'👔 服裝：'+e.dressF:'👗 服裝：'+(e.dressF?'女生 '+e.dressF:'')+(e.dressF&&e.dressM?'／':'')+(e.dressM?'男生 '+e.dressM:''));
   if((e.songs||[]).length)L.push('🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':''));else if(e.songNote)L.push('🎵 '+e.songNote);
-  if(stageOf(e))L.push('🎷 演奏站位已排好，請到活動簿看自己的位置');
-  if((e.photos||[]).length)L.push('📎 有附件（座位表等），請到活動簿看');
-  if(t.go.length)L.push('','✅ '+t.opts[0]+'（'+t.go.length+' 人'+(t.guests?'＋攜伴 '+t.guests+' 位':'')+'）：'+t.go.map(x=>x.m.name).join('、'));
-  if(t.no.length)L.push('❓ 還沒回覆：'+t.no.map(m=>m.name).join('、'));
-  L.push('','臨時不能來，請到活動簿改成「'+t.opts[1]+'」：',evLink(e));return L.join('\n')}
+  if(stageOf(e))L.push('🎷 演奏站位已排好');
+  L.push('','👉 導航、站位、名單等詳細內容，或臨時要請假，請點：',evLink(e));return L.join('\n')}
 function lineBox(e){return `<section class="panel"><h3>📣 發到 LINE 群組（按了會複製，再到 LINE 貼上）</h3>
   <div class="row"><button data-act="copy" data-k="start" data-e="${e.id}">① 開始報名</button><button data-act="copy" data-k="mid" data-e="${e.id}">② 中場提醒</button><button data-act="copy" data-k="soon" data-e="${e.id}">③ 活動前提醒</button></div>
   <div class="row"><button class="link" data-act="copy" data-k="full" data-e="${e.id}">複製完整接龍文字（舊格式）</button></div>
