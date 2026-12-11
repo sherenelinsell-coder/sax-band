@@ -315,7 +315,8 @@ function vDetail(e){
       ${e.dressF||e.dressM?`<dt>服裝</dt><dd>${e.dressF&&e.dressF===e.dressM?esc(e.dressF):[e.dressF&&'💃 女生：'+esc(e.dressF),e.dressM&&'🕺 男生：'+esc(e.dressM)].filter(Boolean).join('<br>')||'—'}</dd>`:''}
       ${e.note?`<dt>備註</dt><dd><pre>${esc(e.note)}</pre></dd>`:''}
     </dl>
-    ${S.canWrite?`<div class="row"><button data-act="copy" data-e="${e.id}">複製接龍文字</button><button data-act="edit" data-e="${e.id}">編輯活動</button>${S.confirmDel===e.id?`<button data-act="del" data-e="${e.id}" style="color:var(--leave);border-color:var(--leave)">確定刪除這場活動</button><button data-act="nodel">取消</button>`:`<button data-act="askdelev" data-e="${e.id}">刪除</button>`}</div>`:`<div class="row"><button data-act="copy" data-e="${e.id}">複製接龍文字</button></div>`}
+    ${lineBox(e)}
+    ${S.canWrite?`<div class="row"><button data-act="edit" data-e="${e.id}">編輯活動</button>${S.confirmDel===e.id?`<button data-act="del" data-e="${e.id}" style="color:var(--leave);border-color:var(--leave)">確定刪除這場活動</button><button data-act="nodel">取消</button>`:`<button data-act="askdelev" data-e="${e.id}">刪除</button>`}</div>`:''}
     ${S.copyText?`<div><p class="note">無法自動複製，請長按下方文字全選後複製。</p><textarea id="copyBox" readonly>${esc(S.copyText)}</textarea></div>`:''}
   </section>
   ${(e.songs||[]).length?`<section class="panel"><h3>🎵 團奏曲目${e.songNote?'　'+esc(e.songNote):''}</h3><ol class="songs">${e.songs.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''}
@@ -572,6 +573,40 @@ function stAct(a,b){const st=S.form.stage,rows=st.rows,sel=S.ssel;
   stRefresh()}
 function stageText(e){const st=stageOf(e);if(!st)return [];return ['✅演奏站位（台下看由左到右）：',...[...st.rows.keys()].reverse().map(ri=>`第${CN[ri]}排：${st.rows[ri].map(n=>isGap(n)?'空位':n).join('、')}`)]}
 
+
+/* ===== 發到 LINE 的提醒文字 ===== */
+const SITE='https://sherenelinsell-coder.github.io/sax-band/';
+const evLink=e=>SITE+'#e='+e.id;
+function whenWord(e){const d=parse(e.date),t=new Date();t.setHours(0,0,0,0);const n=Math.round((d-t)/864e5),wd='週'+WD[d.getDay()],md=(d.getMonth()+1)+'/'+d.getDate();
+  if(n===0)return '今天（'+md+'）';if(n===1)return '明天（'+md+' '+wd+'）';if(n===2)return '後天（'+md+' '+wd+'）';
+  const mon=x=>{const y=new Date(x);y.setDate(y.getDate()-((y.getDay()+6)%7));return y.getTime()};
+  if(n>0&&mon(d)===mon(t))return '這'+wd+'（'+md+'）';if(n>0&&mon(d)-mon(t)===7*864e5)return '下'+wd+'（'+md+'）';return md+'（'+wd+'）'}
+const dayStr=e=>{const d=parse(e.date);return (d.getMonth()+1)+'/'+d.getDate()+'（'+WD[d.getDay()]+'）'};
+function basics(e){const L=[];
+  if(e.gather)L.push('⏰ 集合：'+e.gather+(timeStr(e)?'　開始：'+timeStr(e):''));else if(timeStr(e))L.push('⏰ 時間：'+timeStr(e));
+  if(e.place)L.push('📍 地點：'+e.place);return L}
+function msgStart(e){const L=['🎷【金手獎樂團｜'+(e.kind==='show'||!e.kind?'活動報名':'請回覆')+'】','📅 '+dayStr(e)+' '+e.title,...basics(e)];
+  if(e.companion)L.push('👨‍👩‍👧 可以攜伴');
+  L.push('','👉 請點下面連結，到活動簿按「'+optsOf(e).slice(0,2).join('」或「')+'」：',evLink(e),'','第一次用的團員：先在最上面「我是」打自己的名字就可以了 😊');
+  return L.join('\n')}
+function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e)+' '+e.title,''];
+  L.push('目前：'+t.opts[0]+' '+t.go.length+' 人'+(t.guests?'（攜伴 '+t.guests+' 位）':'')+'、'+t.opts[1]+' '+t.lv.length+' 人');
+  if(t.no.length)L.push('','還沒回覆的團員：',t.no.map(m=>m.name).join('、'),'','麻煩點連結回覆一下，謝謝 🙏');else L.push('','大家都回覆了，謝謝 🙏');
+  L.push(evLink(e));return L.join('\n')}
+function msgSoon(e){const t=tally(e.id),L=['📅【活動提醒】'+whenWord(e)+'就是「'+e.title+'」囉！','',...basics(e)];
+  if(e.place)L.push('🗺 導航：https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(e.place));
+  if(e.dressF||e.dressM)L.push(e.dressF&&e.dressF===e.dressM?'👔 服裝：'+e.dressF:'👗 服裝：'+(e.dressF?'女生 '+e.dressF:'')+(e.dressF&&e.dressM?'／':'')+(e.dressM?'男生 '+e.dressM:''));
+  if((e.songs||[]).length)L.push('🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':''));else if(e.songNote)L.push('🎵 '+e.songNote);
+  if(stageOf(e))L.push('🎷 演奏站位已排好，請到活動簿看自己的位置');
+  if((e.photos||[]).length)L.push('📎 有附件（座位表等），請到活動簿看');
+  if(t.go.length)L.push('','✅ '+t.opts[0]+'（'+t.go.length+' 人'+(t.guests?'＋攜伴 '+t.guests+' 位':'')+'）：'+t.go.map(x=>x.m.name).join('、'));
+  if(t.no.length)L.push('❓ 還沒回覆：'+t.no.map(m=>m.name).join('、'));
+  L.push('','臨時不能來，請到活動簿改成「'+t.opts[1]+'」：',evLink(e));return L.join('\n')}
+function lineBox(e){return `<section class="panel"><h3>📣 發到 LINE 群組（按了會複製，再到 LINE 貼上）</h3>
+  <div class="row"><button data-act="copy" data-k="start" data-e="${e.id}">① 開始報名</button><button data-act="copy" data-k="mid" data-e="${e.id}">② 中場提醒</button><button data-act="copy" data-k="soon" data-e="${e.id}">③ 活動前提醒</button></div>
+  <div class="row"><button class="link" data-act="copy" data-k="full" data-e="${e.id}">複製完整接龍文字（舊格式）</button></div>
+  <p class="note">① 剛新增活動時發　② 過幾天還有人沒回覆時發　③ 活動前幾天發。每一則都附活動簿連結，點了會直接打開這場活動。</p></section>`}
+
 function chainText(e){
   const t=tally(e.id), L=[];
   L.push('✅邀請單位：'+(e.unit||''),'✅活動內容：'+e.title,'✅邀請人：'+(e.inviter||''),'✅日期：'+roc(e.date),'✅時間：'+timeStr(e),'✅集合時間：'+(e.gather||''),'✅地點：'+(e.place||''),'✅攜伴：'+(e.companion?'⭕':'❌'),'✅服裝：','💃女生：'+(e.dressF||''),'🕺男生：'+(e.dressM||''),'✅曲目： '+(e.songNote||''));
@@ -583,6 +618,7 @@ function chainText(e){
   const so=Object.values(S.solos).filter(x=>x.eventId===e.id).sort((a,b)=>(a.at||0)-(b.at||0));
   if(so.length){const k=L.indexOf('----------------------------------');const add=['------------------------------------------------','個人獨奏/重奏表演節目表',...so.map((x,i)=>pad(i+1)+'. '+x.performers+(x.title?'－'+x.title:''))];L.splice(k,0,...add)}
   if(e.note) L.push('','📌'+e.note);
+  L.push('','👉 報名請點：'+evLink(e));
   return L.join('\n');
 }
 document.addEventListener('click',async ev=>{
@@ -644,7 +680,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='nodel'){S.confirmDel=null;render(true)}
   else if(a==='del'){try{await db.doc('events/'+e).delete();purge('eventId',e);S.detail=S.confirmDel=null;render(true)}catch(x){fail(x)}}
   else if(a==='delmem'){const m=b.dataset.m;try{await db.doc('members/'+m).delete();purge('memberId',m);S.confirmDel=null;render(true)}catch(x){fail(x)}}
-  else if(a==='copy'){const t=chainText(S.events[e]);try{await navigator.clipboard.writeText(t);say('已複製，可以貼到 LINE 群組。')}catch(x){S.copyText=t;render(true);const c=$('#copyBox');if(c){c.focus();c.select()}}}
+  else if(a==='copy'){const ev0=S.events[e],k=b.dataset.k,t=k==='start'?msgStart(ev0):k==='mid'?msgMid(ev0):k==='soon'?msgSoon(ev0):chainText(ev0);try{await navigator.clipboard.writeText(t);say('已複製，請到 LINE 群組貼上。')}catch(x){S.copyText=t;render(true);const c=$('#copyBox');if(c){c.focus();c.select()}}}
 });
 function formData(){const g=id=>{const el=$('#'+id);return el?el.value.trim():''};
   return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:S.form.stage?{on:!!S.form.stage.on,rows:S.form.stage.rows}:{on:false,rows:[]},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
@@ -806,6 +842,7 @@ async function boot(){
   if(!API){S.loaded=true;view.innerHTML='<p class="note">尚未設定資料來源。</p>';return}
   try{const c=JSON.parse(localStorage.getItem('sax-cache')||'null');if(c){for(const k of ['events','members','rsvps','solos','buys','orders']){const o={};(c[k]||[]).forEach(x=>o[x.id]=x);S[k]=o}initSeen();S.loaded=true;render(true)}}catch(e){}
   await load();
+  {const m=location.hash.match(/^#e=([\w-]+)/);if(m&&S.events[m[1]]){S.tab='list';S.detail=m[1];markSeen(m[1]);render(true);scrollTo(0,0)}}
   setInterval(()=>{if(!document.hidden&&!pending)load()},20000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){S.hiddenAt=Date.now()}else if(Date.now()-(S.hiddenAt||0)>60000){S.fresh=false;if(!pending)load()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending)load()});
