@@ -204,7 +204,7 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1339</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1345</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -236,7 +236,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1214-1339';let vChecked=0;
+const APP_V='1214-1345';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -356,7 +356,7 @@ function vDetail(e){
     ${S.canWrite?`<div class="row"><button data-act="edit" data-e="${e.id}">編輯活動</button>${S.confirmDel===e.id?`<button data-act="del" data-e="${e.id}" style="color:var(--leave);border-color:var(--leave)">確定刪除這場活動</button><button data-act="nodel">取消</button>`:`<button data-act="askdelev" data-e="${e.id}">刪除</button>`}</div>`:''}
     ${S.copyText?`<div><p class="note">無法自動複製，請長按下方文字全選後複製。</p><textarea id="copyBox" readonly>${esc(S.copyText)}</textarea></div>`:''}
   </section>
-  ${(e.songs||[]).length?`<section class="panel"><h3>🎵 團奏曲目${e.songNote?'　'+esc(e.songNote):''}</h3><ol class="songs">${e.songs.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''}
+  ${(e.songs||[]).length&&!setsOf(e).some(x=>x.songs.length)?`<section class="panel"><h3>🎵 團奏曲目${e.songNote?'　'+esc(e.songNote):''}</h3><ol class="songs">${e.songs.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></section>`:''}
   ${e.allowSolo||solos.length?`<section class="panel"><h3>🎤 個人獨奏／重奏節目表</h3>
     <div>${solos.map((x,i)=>`<div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(x.performers)}${x.title?' － '+esc(x.title):''}</span>${S.canWrite?(S.confirmDel==='solo:'+x.id?`<button data-act="solodel" data-id="${x.id}" style="color:var(--leave)">確定移除</button><button data-act="nodel">取消</button>`:`<button data-act="solomv" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button data-act="solomv" data-i="${i}" data-d="1" aria-label="下移"${i<solos.length-1?'':' disabled'}>↓</button><button class="link" data-act="soloask" data-id="${x.id}">移除</button>`):''}</div>`).join('')||'<p class="note">還沒有人報名獨奏或重奏。</p>'}</div>
     ${e.allowSolo&&S.canWrite?`<form class="row" id="soloForm" data-e="${e.id}"><input id="s_who" aria-label="表演者" placeholder="表演者（重奏請寫全部的人）" value="${esc(me&&S.members[me]?S.members[me].name:'')}" required><input id="s_title" aria-label="曲目" placeholder="曲目" required><button class="primary" type="submit">新增我的曲目</button></form><p class="note">這場開放獨奏／重奏，想上台的團員請在這裡加上自己的曲目。調整順序需要管理密碼。</p>`:''}
@@ -833,7 +833,7 @@ function parseInto(txt){
   else if(bullets.length)$('#f_options').value=bullets.join('、');
   if(o.opts)$('#f_options').value=splitOpts(o.opts).join('、');
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null&&v!=='')el.value=v};
-  if(setLines.length)set('f_prog',setLines.join('\n'));
+  if(setLines.length){set('f_prog',setLines.join('\n'));if(!songs.length&&parseSets(setLines.join('\n')).some(x=>x.songs.length)&&S.form){S.form.songs=[];if(!o.songNote){const sn=$('#f_songNote');if(sn)sn.value=''}const se=$('#songEd');if(se)se.innerHTML=songEd()}}
   set('f_title',o.title);set('f_unit',o.unit);set('f_inviter',o.inviter);set('f_date',o.date);set('f_gather',o.gather);set('f_start',o.start);set('f_end',o.end);set('f_place',o.place);set('f_songNote',o.songNote);set('f_dressF',o.dressF);set('f_dressM',o.dressM);
   if(o.companion!=null)$('#f_companion').value=o.companion?'1':'0';
   if(solo)$('#f_allowSolo').value='1';
