@@ -604,14 +604,17 @@ function basics(e){const L=[];
   if(e.place)L.push('📍 '+e.place);return L}
 function dressLines(e){if(!e.dressF&&!e.dressM)return [];if(e.dressF&&e.dressF===e.dressM)return ['👔 服裝：'+e.dressF];
   return [...(e.dressF?['👗 女生：'+e.dressF]:[]),...(e.dressM?['👔 男生：'+e.dressM]:[])]}
+function songsLine(e){return (e.songs||[]).length?['🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':'')]:e.songNote?['🎵 '+e.songNote]:[]}
+function soloList(e){if(!e.allowSolo)return [];const so=Object.values(S.solos).filter(x=>x.eventId===e.id).sort((a,b)=>(a.at||0)-(b.at||0));
+  return ['','🎤 個人獨奏/重奏請接龍（名字－曲名）：',...so.map((x,i)=>pad(i+1)+'.'+x.performers+(x.title?'－'+x.title:'')),pad(so.length+1)+'.']}
 function chainList(e){const t=tally(e.id),L=[t.opts[0]==='參加'?'✅可以參加的團員請接龍：':'✅'+t.opts[0]+'的請接龍：'];
   t.go.forEach((x,i)=>L.push(pad(i+1)+'.'+x.m.name+(x.r.companions?'+'+x.r.companions:'')));L.push(pad(t.go.length+1)+'.');
-  L.push('',t.opts[1]+'：'+t.lv.map(x=>x.m.name+(x.r.note?'（'+x.r.note+'）':'')).join('、'));return L}
-function msgStart(e){const L=['🎷【活動報名】'+dayStr(e),'「'+e.title+'」','',...basics(e),...dressLines(e)];
+  L.push('',t.opts[1]+'：'+t.lv.map(x=>x.m.name+(x.r.note?'（'+x.r.note+'）':'')).join('、'));return [...L,...soloList(e)]}
+function msgStart(e){const L=['🎷【活動報名】'+dayStr(e),'「'+e.title+'」','',...basics(e),...dressLines(e),...songsLine(e)];
   if(e.companion)L.push('👨‍👩‍👧 可以攜伴');
   L.push('','👉 活動簿報名（按「'+optsOf(e).slice(0,2).join('」或「')+'」）：',evLink(e),'（不方便用活動簿的，直接在下面接龍也可以）','',...chainList(e));
   return L.join('\n')}
-function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e),'「'+e.title+'」',''];
+function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e),'「'+e.title+'」',...songsLine(e),''];
   if(t.no.length)L.push('還沒回覆：'+t.no.map(m=>m.name).join('、'),'麻煩回覆一下，謝謝 🙏');else L.push('大家都回覆了，謝謝 🙏');
   L.push('','👉 活動簿：',evLink(e),'（或直接在下面接龍）','',...chainList(e));return L.join('\n')}
 function msgSoon(e){const L=['📅【活動提醒】'+whenWord(e),'「'+e.title+'」','',...basics(e),...dressLines(e)];
@@ -721,7 +724,8 @@ function findMember(name){const L=memList();let m=L.find(x=>x.name===name);if(m)
   const c=L.filter(x=>x.name.length>=2&&(name.endsWith(x.name)||x.name.endsWith(name)));return c.length===1?c[0]:null}
 function matchRoster(R){const out={go:[],leave:[],unknown:[]};
   ['go','leave'].forEach(k=>R[k].forEach(x=>{const m=findMember(x.name);if(m)out[k].push({...x,mid:m.id,mname:m.name});else out.unknown.push(x.name)}));return out}
-function rosterHtml(){const r=S.form&&S.form.roster,sp=S.form&&S.form.stagePasted&&S.form.id?'<div class="paste" style="background:var(--leave-soft);color:var(--ink)"><b>注意：貼上的文字裡有「演奏站位」</b><div>儲存後，這場的站位會換成貼上的排法。如果貼的是舊的接龍，請先刪掉「演奏站位」那幾行再按「自動填入」。</div></div>':'';if(!r)return sp;
+function rosterHtml(){const si=S.form&&S.form.soloIn&&S.form.soloIn.length?`<div class="paste" style="background:var(--brass-soft);color:var(--ink)"><b>儲存時會新增 ${S.form.soloIn.length} 首個人獨奏/重奏</b><div>${S.form.soloIn.map(x=>esc(x.performers)+(x.title?'－'+esc(x.title):'')).join('、')}</div></div>`:'';return si+rosterHtml0()}
+function rosterHtml0(){const r=S.form&&S.form.roster,sp=S.form&&S.form.stagePasted&&S.form.id?'<div class="paste" style="background:var(--leave-soft);color:var(--ink)"><b>注意：貼上的文字裡有「演奏站位」</b><div>儲存後，這場的站位會換成貼上的排法。如果貼的是舊的接龍，請先刪掉「演奏站位」那幾行再按「自動填入」。</div></div>':'';if(!r)return sp;
   const g=r.go.reduce((n,x)=>n+x.c,0);
   return sp+`<div class="paste" style="background:var(--sage-soft);color:var(--ink)"><b>儲存時會一起更新報名名單</b>
   <div>參加 ${r.go.length} 人${g?'，攜伴 '+g+' 人':''}：${r.go.map(x=>esc(x.mname)+(x.c?'＋'+x.c:'')).join('、')||'—'}</div>
@@ -730,18 +734,20 @@ function rosterHtml(){const r=S.form&&S.form.roster,sp=S.form&&S.form.stagePaste
   <div class="note">名單裡沒有的人，原本在活動簿的登記會保留不動。</div></div>`}
 function parseInto(txt){
   if(!txt.trim()){say('請先把接龍文字貼到框框裡。');return}
-  const o={},songs=[],notes=[],bullets=[],roster={go:[],leave:[]},stg={};let inSongs=false,inDress=false,inProg=false,solo=false,found=0,mode='';const prog=[];const o2=(splitOpts((($('#f_options')||{}).value)||'')[1])||'請假';
+  const o={},songs=[],notes=[],bullets=[],roster={go:[],leave:[]},stg={};let inSongs=false,inDress=false,inProg=false,solo=false,found=0,mode='';const prog=[],soloIn=[];const o2=(splitOpts((($('#f_options')||{}).value)||'')[1])||'請假';
   const lines=txt.replace(/\r/g,'').replace(/：/g,':').replace(/～/g,'~').split('\n');
   for(let raw of lines){
     const bm=raw.trim().match(/^[◦○●・]\s*(.+)$/);if(bm){bullets.push(bm[1].trim());continue}
     const line=raw.replace(/^[\s✅☑✔️⭐️▪•·\-–]+/u,'').trim(); if(!line){continue}
     if(/^演奏站位/.test(line)){found++;mode='';inSongs=false;inDress=false;continue}
     const srm=line.match(/^第\s*([一二三四五六七八九十\d])\s*排\s*:\s*(.*)$/);if(srm){const k=isNaN(srm[1])?CN.indexOf(srm[1]):srm[1]-1;found++;stg[k]=srm[2].split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).map(x=>isGap(x)?GAP:x);continue}
-    if(/可以參加|請接龍/.test(line)){found++;mode='go';inSongs=false;inDress=false;continue}
+    if(/可以參加|請接龍/.test(line)&&!/獨奏|重奏/.test(line)){found++;mode='go';inSongs=false;inDress=false;continue}
     if(/^(https?:|👉|還沒回覆|尚未回覆|目前|麻煩|第一次|（不方便|\(不方便)/.test(line)||/【.*】/.test(line)){if(/^(還沒回覆|尚未回覆)/.test(line))mode='';continue}
     if(o2!=='請假'&&line.startsWith(o2)&&/^[^:]*:/.test(line)){found++;mode='leave';inSongs=false;const rest=line.slice(line.indexOf(':')+1).trim();if(rest)addRoster(roster,'leave',rest);continue}
     if(/^請假/.test(line)){found++;mode='leave';inSongs=false;const rest=line.replace(/^請假\s*:?\s*/,'');if(rest)addRoster(roster,'leave',rest);continue}
     if(/^備[註注]/.test(line)){mode='note';const rest=line.replace(/^備[註注]\s*:?\s*/,'');if(rest)notes.push(rest);continue}
+    if(/個人獨奏|獨奏\/重奏|獨奏／重奏/.test(line)&&!/^(曲目|時間)/.test(line)){solo=true;found++;inSongs=false;mode=/接龍|節目表/.test(line)?'solo':(mode==='note'?'note':'');continue}
+    if(mode==='solo'){if(/^[-—_=]{4,}/.test(line))continue;const t=line.replace(/^\d{1,3}\s*[.、．)]?\s*/,'').trim();if(!t)continue;const sp=t.split(/\s*[－\-—:／\/]\s*|\s+/);const who=sp.shift(),title=sp.join(' ').trim();if(who)soloIn.push({performers:who,title});continue}
     if(mode==='note'){if(!/^[-—_=]{4,}/.test(line))notes.push(line);continue}
     if(mode==='go'||mode==='leave'){if(/^[-—_=]{4,}/.test(line))continue;addRoster(roster,mode,line);continue}
     if(/^[-—_=]{4,}/.test(raw.trim())){inSongs=false;inDress=false;continue}
@@ -787,6 +793,7 @@ function parseInto(txt){
   if(songs.length){S.form.songs=songs;$('#songEd').innerHTML=songEd()}
   if(notes.length){const fn=$('#f_note'),cur=fn.value.trim();if(S.form.id&&cur){const add=notes.filter(l=>!cur.includes(l));if(add.length)fn.value=cur+'\n'+add.join('\n')}else fn.value=notes.join('\n')}
   {const ks=Object.keys(stg).map(Number);if(ks.length){const R=[];for(let i=0;i<=Math.max(...ks);i++)R.push(stg[i]||[]);S.form.stage={on:true,rows:R};S.form.stagePasted=true;S.ssel=null;const cb=$('#f_stageOn');if(cb)cb.checked=true;stRefresh()}}
+  {const have=new Set(Object.values(S.solos).filter(x=>x.eventId===S.form.id).map(x=>x.performers+'|'+x.title));S.form.soloIn=soloIn.filter(x=>!have.has(x.performers+'|'+x.title))}
   S.form.roster=(roster.go.length||roster.leave.length)?matchRoster(roster):null;$('#rosterBox').innerHTML=rosterHtml();
   saveDraft();
   say((S.form.roster?'已讀到接龍名單（見下方綠框），':'')+(found?'已自動填入':'這段不是接龍格式，已把全文放進備註、猜了日期和選項')+'，請往下檢查每個欄位，沒問題再按「儲存」。'+(solo?'（偵測到獨奏／重奏，已設為開放；節目表請團員自行新增。）':''));
@@ -833,7 +840,7 @@ document.addEventListener('submit',async ev=>{
     const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],prog:g('f_prog').split('\n').map(x=>x.trim()).filter(Boolean)},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
     if(!data.title||!data.date) return;
     if(S.uploading){say('照片還在上傳，請稍等一下再按「儲存」。');return}
-    if(S.saving) return; S.saving=true; S.lastRoster=S.form.roster||null;
+    if(S.saving) return; S.saving=true; S.lastRoster=S.form.roster||null; S.lastSolos=S.form.soloIn||[];
     const isNew=!S.form.id, ref=isNew?db.collection('events').doc():db.doc('events/'+S.form.id);
     S.form=null;S.detail=ref.id;markSeen(ref.id);say('儲存中⋯');render(true);
     const roster=S.lastRoster;S.lastRoster=null;
@@ -842,6 +849,7 @@ document.addEventListener('submit',async ev=>{
         if(cur){const same=(a,b)=>JSON.stringify(a??'')===JSON.stringify(b??'');for(const k of Object.keys(data)){if(same(data[k],base[k])&&k in cur)data[k]=cur[k]}}}
       S.formBase=null;await ref.set(data);if(isNew){try{localStorage.removeItem('sax-draft')}catch(e){}}
       if(roster){say('已儲存活動，正在更新報名名單⋯');await applyRoster(ref.id,data,roster)}
+      {const sl=S.lastSolos||[];S.lastSolos=null;if(sl.length){if(!data.allowSolo){data.allowSolo=true;await ref.update({allowSolo:true})}say('正在新增個人曲目⋯');let t=Date.now();for(const x of sl){await db.collection('solos').add({eventId:ref.id,by:me||'',performers:x.performers,title:x.title,at:t++})}}}
       say('已儲存。');render(true)}catch(x){fail(x)}finally{S.saving=false}
   }
   if(ev.target.id==='renForm'){
