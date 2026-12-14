@@ -137,6 +137,10 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumbs div{position:relative} .thumbs img{width:76px;height:76px;object-fit:cover;border-radius:10px;display:block}
 .thumbs button{position:absolute;top:-6px;right:-6px;padding:0 7px;font-size:.8rem;background:var(--surface)}
+.setcard{border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0;background:#fffaf0;display:flex;flex-direction:column;gap:6px}
+.setno{font-size:1.1rem;color:var(--brass)}.setrow label{flex:1;min-width:8em}.setrow .tm{flex:0 0 7em;min-width:0}
+.pill{border-radius:999px}.pill.on{background:var(--brass);border-color:var(--brass);color:#fff;font-weight:700}
+.bigadd{width:100%;border-style:dashed;font-weight:700;color:var(--brass);margin-top:6px}
 .setbox{border:2px solid var(--line);border-radius:14px;padding:8px 12px;margin-top:8px;background:#fffaf0}
 .seth{display:flex;justify-content:space-between;gap:8px;font-size:1.05rem}.seth span{color:var(--brass);font-weight:700}
 .setsongs{margin:4px 0 2px;padding-left:1.6em}.setp{margin:2px 0 0}.setp .meN,.meN{color:var(--brass);font-weight:900}
@@ -204,7 +208,7 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1345</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1356</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -236,7 +240,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1214-1345';let vChecked=0;
+const APP_V='1214-1356';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -297,7 +301,8 @@ function parseSets(text){const sets=[];let cur=null,mode='songs';
     cur.note+=(cur.note?' ':'')+line}
   return sets}
 const setsText=e=>{const st=e&&e.stage;if(!st||Array.isArray(st))return '';return st.setsText||(Array.isArray(st.prog)?st.prog.join('\n'):'')};
-const setsOf=e=>parseSets(setsText(e));
+const normSet=x=>({name:String(x.name||'').trim()||'場次',time:String(x.time||'').trim(),songs:(x.songs||[]).filter(Boolean),people:(x.people||[]).filter(Boolean),all:!!x.all,note:x.note||''});
+const setsOf=e=>{const st=e&&e.stage;if(st&&!Array.isArray(st)&&Array.isArray(st.sets)&&st.sets.length)return st.sets.map(normSet);return parseSets(setsText(e))};
 const progOf=e=>setsOf(e).map(x=>x.name);
 function mySets(e){const ME=myName();if(!ME)return [];const goes=e.id&&S.events[e.id]?tally(e.id).go.some(x=>x.m.name===ME):false;
   return setsOf(e).filter(x=>x.all?goes:x.people.some(n=>n===ME||(n.length>=2&&ME.endsWith(n)))).map(x=>x.name)}
@@ -371,6 +376,30 @@ function vDetail(e){
     ${S.unlocked?'<p class="note">團長模式：可以幫任何團員登記或修改攜伴。再按一次同一個按鈕會取消登記。</p>':'<p class="note">只有本人和團長可以修改參加、請假與攜伴。</p><div class="row"><button data-act="unlockrsvp">團長代為登記（需密碼）</button></div>'}
   </section></div>`;
 }
+function playEd(){const f=S.form;if(!Array.isArray(f.sets))f.sets=setsOf(f).map(x=>({...x}));
+  if(!f.sets.length)return `<p class="note">只有一場時，直接在下面加曲目就好。</p><div id="songEd">${songEd()}</div>
+    <button type="button" class="bigadd" data-act="setsplit">＋ 分成好幾個場次（例：開場、餐會中各吹不同曲目）</button>`;
+  const mem=memList();
+  return f.sets.map((x,k)=>`<div class="setcard"><div class="row" style="justify-content:space-between"><b class="setno">第 ${k+1} 場</b><span class="row">
+    <button type="button" data-act="setmv" data-k="${k}" data-d="-1" aria-label="這場往前"${k?'':' disabled'}>↑</button><button type="button" data-act="setmv" data-k="${k}" data-d="1" aria-label="這場往後"${k<f.sets.length-1?'':' disabled'}>↓</button><button type="button" data-act="setdel" data-k="${k}">刪除這場</button></span></div>
+    <div class="row setrow"><label>名稱<input data-sk="${k}" data-sf="name" value="${esc(x.name==='場次'?'':x.name)}" placeholder="例：典禮前開場"></label><label class="tm">時間<input data-sk="${k}" data-sf="time" value="${esc(x.time)}" placeholder="例：17:15"></label></div>
+    <div class="lab">曲目</div>${x.songs.map((t,i)=>`<div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(t)}</span><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="1" aria-label="下移"${i<x.songs.length-1?'':' disabled'}>↓</button><button type="button" data-act="ssdel" data-k="${k}" data-i="${i}" aria-label="刪除">✕</button></div>`).join('')||'<p class="note">還沒有曲目</p>'}
+    <div class="row"><input id="ss_${k}" list="songList" placeholder="輸入曲名" aria-label="第${k+1}場曲名" style="flex:1;min-width:0"><button type="button" data-act="ssadd" data-k="${k}">加入</button></div>
+    <div class="lab">上場人員</div><div class="row"><button type="button" class="pill${x.all?' on':''}" data-act="setall" data-k="${k}" data-v="1">全體報名參加的人</button><button type="button" class="pill${x.all?'':' on'}" data-act="setall" data-k="${k}" data-v="0">指定人員</button></div>
+    ${x.all?'':`<div class="chips">${mem.map(m=>`<button type="button" class="chip${x.people.includes(m.name)?' sel':''}" data-act="setp" data-k="${k}" data-n="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div><p class="note">點名字選人，再點一次取消。${x.people.length?'已選 '+x.people.length+' 人':''}</p>`}
+  </div>`).join('')+`<button type="button" class="bigadd" data-act="setadd">＋ 新增一個場次</button><datalist id="songList">${[...new Set(evList().flatMap(e=>[...(e.songs||[]),...setsOf(e).flatMap(x=>x.songs)]))].map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`}
+function playAct(a,b){const f=S.form,L=f.sets,k=Number(b.dataset.k),i=Number(b.dataset.i),d=Number(b.dataset.d);
+  if(a==='setsplit'){f.sets=[{name:'',time:'',songs:[...(f.songs||[])],people:[],all:true},{name:'',time:'',songs:[],people:[],all:true}];f.songs=[]}
+  else if(a==='setadd')L.push({name:'',time:'',songs:[],people:[],all:true});
+  else if(a==='setdel'){if(!confirm2(b))return;L.splice(k,1);if(L.length===1){f.songs=L[0].songs;f.sets=[]}}
+  else if(a==='setmv'){const j=k+d;if(j>=0&&j<L.length)[L[k],L[j]]=[L[j],L[k]]}
+  else if(a==='ssadd'){const el=$('#ss_'+k),v=el&&el.value.trim();if(v)L[k].songs.push(v)}
+  else if(a==='ssdel')L[k].songs.splice(i,1);
+  else if(a==='ssmv'){const S2=L[k].songs,j=i+d;if(j>=0&&j<S2.length)[S2[i],S2[j]]=[S2[j],S2[i]]}
+  else if(a==='setall')L[k].all=b.dataset.v==='1';
+  else if(a==='setp'){const n=b.dataset.n,P=L[k].people,x=P.indexOf(n);if(x<0)P.push(n);else P.splice(x,1)}
+  $('#playEd').innerHTML=playEd();saveDraft();if(a==='ssadd'){const el=$('#ss_'+k);if(el)el.focus()}}
+function confirm2(b){if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent='再按一次確定刪除';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='刪除這場'}},3000);return false}
 function songEd(){
   const a=S.form.songs||[];
   return a.map((x,i)=>`<div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(x)}</span><button type="button" data-act="sup" data-i="${i}" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="sdn" data-i="${i}" aria-label="下移"${i<a.length-1?'':' disabled'}>↓</button><button type="button" data-act="sdel" data-i="${i}" aria-label="刪除">✕</button></div>`).join('')
@@ -395,22 +424,13 @@ function vForm(e){
     <label>集合時間<input id="f_gather" value="${v('gather')}" placeholder="例：14:40"></label>
     <label>開始時間<input id="f_start" type="time" value="${v('start')}"></label>
     <label>結束時間<input id="f_end" type="time" value="${v('end')}"></label>
-    <label class="w">🎷 場次安排（只有一場可以不填）<textarea id="f_prog" rows="6" placeholder="例：
-典禮前開場曲目：
-1.月兒像檸檬
-2.上海灘
-參加人員：如App接龍明細
-餐會中串場曲目 19:00：
-1.掌聲響起
-參加人員：
-1.孫志仲">${esc(setsText(S.form))}</textarea></label>
     <label class="w">地點<input id="f_place" value="${v('place')}"></label>
     <label class="xtra">攜伴<select id="f_companion"><option value="0">不可</option><option value="1"${e.companion?' selected':''}>可以</option></select></label>
-    <label class="xtra">曲目說明<input id="f_songNote" value="${v('songNote')}" placeholder="例：團奏（請團員帶譜）"></label>
+    <label class="xtra">曲目備註<input id="f_songNote" value="${v('songNote')}" placeholder="例：請團員帶譜和譜架"></label>
     <label class="xtra">女生服裝<input id="f_dressF" value="${v('dressF')}"></label>
     <label class="xtra">男生服裝<input id="f_dressM" value="${v('dressM')}"></label>
     <label class="w xtra">開放團員新增獨奏／重奏曲目<select id="f_allowSolo"><option value="0">不開放</option><option value="1"${e.allowSolo?' selected':''}>開放</option></select></label>
-    <div class="w xtra"><span class="lab">團奏曲目（用箭頭調整順序，編號會自動重排）</span><div id="songEd">${songEd()}</div></div>
+    <div class="w xtra"><span class="lab">🎵 曲目與上場安排</span><div id="playEd">${playEd()}</div></div>
     <div class="w more"><button type="button" data-act="more">＋ 顯示更多欄位（邀請單位、服裝、曲目、獨奏…）</button></div>
     <div class="w"><span class="lab">📎 附件照片（座位表、停車資訊、場地圖⋯，可多張）</span><div class="thumbs" id="efPhotos">${ethumbs()}</div>
       <input id="e_photo" type="file" accept="image/*" multiple style="margin-top:6px"><p class="note" id="eupMsg">PDF 請先截圖成照片再上傳。</p></div>
@@ -693,13 +713,14 @@ document.addEventListener('click',async ev=>{
   else if(a==='parse'){parseInto($('#f_paste').value)}
   else if(a==='clearform'){try{localStorage.removeItem('sax-draft')}catch(e){}S.form={...(S.form.id?{id:S.form.id}:{}),date:todayStr(),companion:false,songs:[]};render(true);say('')}
   else if(a==='edit'&&!S.fresh){say('正在讀取最新資料，請等幾秒再按一次「編輯活動」。');if(!pending)load()}
-  else if(a==='edit'){S.more=false;gate(()=>{S.form={...S.events[e],songs:[...(S.events[e].songs||[])],photos:[...(S.events[e].photos||[])],stage:(st=>st&&!Array.isArray(st)?JSON.parse(JSON.stringify(st)):{on:false,rows:[[],[]]})(S.events[e].stage)};S.ssel=null;render(true);S.formBase=JSON.parse(JSON.stringify({...formData(),id:e}))})}
+  else if(a==='edit'){S.more=false;gate(()=>{S.form={...S.events[e],songs:[...(S.events[e].songs||[])],photos:[...(S.events[e].photos||[])],stage:(st=>st&&!Array.isArray(st)?JSON.parse(JSON.stringify(st)):{on:false,rows:[[],[]]})(S.events[e].stage)};S.form.sets=setsOf(S.events[e]).map(x=>({...x,songs:[...x.songs],people:[...x.people]}));S.ssel=null;render(true);S.formBase=JSON.parse(JSON.stringify({...formData(),id:e}))})}
   else if(a==='askdelev'){gate(()=>{S.confirmDel=e;render(true)})}
   else if(a==='soloask'){S.confirmDel='solo:'+b.dataset.id;render(true)}
   else if(a==='solodel'){try{await db.doc('solos/'+b.dataset.id).delete();S.confirmDel=null;render(true)}catch(x){fail(x)}}
   else if(a==='solomv'){const i=Number(b.dataset.i),j=i+Number(b.dataset.d),eid=S.detail;gate(async()=>{
     render(true);const L=Object.values(S.solos).filter(x=>x.eventId===eid).sort((p,q)=>(p.at||0)-(q.at||0));const A=L[i],B=L[j];if(!A||!B)return;
     try{const ta=A.at||0,tb=B.at||0;await db.doc('solos/'+A.id).update({at:tb===ta?tb+(j>i?1:-1):tb});await db.doc('solos/'+B.id).update({at:ta})}catch(x){fail(x)}})}
+  else if(/^(setsplit|setadd|setdel|setmv|ssadd|ssdel|ssmv|setall|setp)$/.test(a)&&S.form){playAct(a,b)}
   else if(a==='sadd'||a==='sup'||a==='sdn'||a==='sdel'){const L=S.form.songs||(S.form.songs=[]),i=Number(b.dataset.i);
     if(a==='sadd'){const v=$('#f_song').value.trim();if(v)L.push(v)}
     else if(a==='sdel')L.splice(i,1);
@@ -739,10 +760,11 @@ document.addEventListener('click',async ev=>{
   else if(a==='copy'){const ev0=S.events[e],k=b.dataset.k,t=k==='start'?msgStart(ev0):k==='mid'?msgMid(ev0):k==='soon'?msgSoon(ev0):chainText(ev0);try{await navigator.clipboard.writeText(t);say('已複製，請到 LINE 群組貼上。')}catch(x){S.copyText=t;render(true);const c=$('#copyBox');if(c){c.focus();c.select()}}}
 });
 function formData(){const g=id=>{const el=$('#'+id);return el?el.value.trim():''};
-  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],setsText:g('f_prog').trim()},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
+  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:(S.form.sets||[]).map(normSet).filter(x=>x.name!=='場次'||x.songs.length||x.people.length||x.time),setsText:''},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
 let draftT=null;
 function saveDraft(){if(!S.form||S.form.id)return;clearTimeout(draftT);draftT=setTimeout(()=>{try{localStorage.setItem('sax-draft',JSON.stringify(formData()))}catch(e){}},400)}
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#evForm')&&e.target.id!=='f_paste')saveDraft()});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sk!=null&&S.form&&S.form.sets){const x=S.form.sets[Number(t.dataset.sk)];if(x)x[t.dataset.sf]=t.value}if(t.closest&&t.closest('#evForm')&&t.id!=='f_paste')saveDraft()});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&/^ss_\d+$/.test(t.id)){e.preventDefault();const b=document.querySelector(`[data-act="ssadd"][data-k="${t.id.slice(3)}"]`);if(b)b.click()}});
 document.addEventListener('change',e=>{if(e.target.id==='f_stageOn'&&S.form&&S.form.stage){S.form.stage.on=e.target.checked;if(e.target.checked&&!S.form.stage.rows.some(r=>r.length)&&goingNames().length){const L=goingNames(),h=Math.ceil(L.length/2);S.form.stage.rows=[L.slice(h),L.slice(0,h)]}S.ssel=null;stRefresh();return}if(e.target.id==='f_kind'){$('#f_options').value=DEF_OPTS[e.target.value]||'參加、請假';if(!S.more)$('#evForm').classList.toggle('simple',e.target.value!=='show')}if(e.target.closest&&e.target.closest('#evForm'))saveDraft()});
 function hhmm(t){const m=t.match(/(\d{1,2}):(\d{2})/);return m?pad(+m[1])+':'+m[2]:''}
 function parseDate(v){let m=v.match(/(\d{2,4})\s*[.\/\-年]\s*(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
@@ -833,11 +855,11 @@ function parseInto(txt){
   else if(bullets.length)$('#f_options').value=bullets.join('、');
   if(o.opts)$('#f_options').value=splitOpts(o.opts).join('、');
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null&&v!=='')el.value=v};
-  if(setLines.length){set('f_prog',setLines.join('\n'));if(!songs.length&&parseSets(setLines.join('\n')).some(x=>x.songs.length)&&S.form){S.form.songs=[];if(!o.songNote){const sn=$('#f_songNote');if(sn)sn.value=''}const se=$('#songEd');if(se)se.innerHTML=songEd()}}
+  if(setLines.length&&S.form){S.form.sets=parseSets(setLines.join('\n')).map(x=>({...x}));if(!songs.length&&S.form.sets.some(x=>x.songs.length)){S.form.songs=[];if(!o.songNote){const sn=$('#f_songNote');if(sn)sn.value=''}}const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
   set('f_title',o.title);set('f_unit',o.unit);set('f_inviter',o.inviter);set('f_date',o.date);set('f_gather',o.gather);set('f_start',o.start);set('f_end',o.end);set('f_place',o.place);set('f_songNote',o.songNote);set('f_dressF',o.dressF);set('f_dressM',o.dressM);
   if(o.companion!=null)$('#f_companion').value=o.companion?'1':'0';
   if(solo)$('#f_allowSolo').value='1';
-  if(songs.length){S.form.songs=songs;$('#songEd').innerHTML=songEd()}
+  if(songs.length){if(S.form.sets&&S.form.sets.length)S.form.sets[0].songs=songs;else S.form.songs=songs;const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
   if(notes.length){const fn=$('#f_note'),cur=fn.value.trim();if(S.form.id&&cur){const add=notes.filter(l=>!cur.includes(l));if(add.length)fn.value=cur+'\n'+add.join('\n')}else fn.value=notes.join('\n')}
   {const ks=Object.keys(stg).map(Number);if(ks.length){const R=[];for(let i=0;i<=Math.max(...ks);i++)R.push(stg[i]||[]);S.form.stage={on:true,rows:R};S.form.stagePasted=true;S.ssel=null;const cb=$('#f_stageOn');if(cb)cb.checked=true;stRefresh()}}
   {const have=new Set(Object.values(S.solos).filter(x=>x.eventId===S.form.id).map(x=>x.performers+'|'+x.title));S.form.soloIn=soloIn.filter(x=>!have.has(x.performers+'|'+x.title))}
@@ -883,8 +905,8 @@ document.addEventListener('submit',async ev=>{
     try{await db.collection('solos').add({eventId:ev.target.dataset.e,by:me||'',performers:who,title,at:Date.now()});say('');render(true)}catch(x){fail(x)}
     return}
   if(ev.target.id==='evForm'){
-    const pend=g('f_song'); if(pend)(S.form.songs||(S.form.songs=[])).push(pend);
-    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],setsText:g('f_prog').trim()},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
+    {const fs=$('#f_song'),pend=fs?fs.value.trim():'';if(pend)(S.form.songs||(S.form.songs=[])).push(pend);(S.form.sets||[]).forEach((x,k)=>{const el=$('#ss_'+k),v=el?el.value.trim():'';if(v)x.songs.push(v)})}
+    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:(S.form.sets||[]).map(normSet).filter(x=>x.name!=='場次'||x.songs.length||x.people.length||x.time),setsText:''},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
     if(!data.title||!data.date) return;
     if(S.uploading){say('照片還在上傳，請稍等一下再按「儲存」。');return}
     if(S.saving) return; S.saving=true; S.lastRoster=S.form.roster||null; S.lastSolos=S.form.soloIn||[];
