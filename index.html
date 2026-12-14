@@ -137,6 +137,9 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumbs div{position:relative} .thumbs img{width:76px;height:76px;object-fit:cover;border-radius:10px;display:block}
 .thumbs button{position:absolute;top:-6px;right:-6px;padding:0 7px;font-size:.8rem;background:var(--surface)}
+.setbox{border:2px solid var(--line);border-radius:14px;padding:8px 12px;margin-top:8px;background:#fffaf0}
+.seth{display:flex;justify-content:space-between;gap:8px;font-size:1.05rem}.seth span{color:var(--brass);font-weight:700}
+.setsongs{margin:4px 0 2px;padding-left:1.6em}.setp{margin:2px 0 0}.setp .meN,.meN{color:var(--brass);font-weight:900}
 .navbtn{display:inline-block;margin-left:8px;border:2px solid var(--brass);color:var(--brass);background:var(--surface);border-radius:999px;padding:1px 12px;font-weight:700;font-size:.92rem;text-decoration:none;white-space:nowrap}
 .att{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .att a{display:block;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#f3e9d8}
@@ -274,8 +277,27 @@ function tally(eid){
   const go=groups[opts[0]]||[], guests=go.reduce((n,x)=>n+(x.r.companions||0),0);
   return {opts,groups,no,guests,go,lv:groups[opts[1]]||[]};
 }
-const progOf=e=>(e&&e.stage&&!Array.isArray(e.stage)&&Array.isArray(e.stage.prog))?e.stage.prog:[];
-const progTimes=e=>progOf(e).map(p=>(p.match(/^\d{1,2}:\d{2}/)||[''])[0]).filter(Boolean);
+const SET_LABEL=/^(活動內容|活動名稱|邀請單位|邀約單位|邀請人|日期|時間|集合時間|地點|攜伴|服裝|類型|回覆選項|備[註注]|請假|演奏站位|可以參加|個人獨奏)/;
+function parseSets(text){const sets=[];let cur=null,mode='songs';
+  for(let raw of String(text||'').replace(/\r/g,'').replace(/：/g,':').split('\n')){const line=raw.replace(/^[\s✅☑✔️⭐️▪•·\-–]+/u,'').trim();if(!line)continue;
+    const pm=line.match(/^(參加|上場|演出|表演|出場)?人員\s*:?\s*(.*)$/);
+    if(pm&&cur){mode='people';const r=pm[2].trim();if(/app|接龍|全體|全部|所有|報名/i.test(r))cur.all=true;else if(r)cur.people.push(...r.split(/[、,，\s]+/).filter(Boolean));continue}
+    const nm=line.match(/^\d{1,2}\s*[.、．)]\s*(.*)$/);
+    if(nm&&cur){const v=nm[1].trim();if(!v)continue;if(mode==='people'){if(/app|接龍|全體|全部|所有/i.test(v))cur.all=true;else cur.people.push(v)}else cur.songs.push(v);continue}
+    const hm=line.match(/^(.+?)\s*:\s*(.*)$/);const tm=line.match(/^\d{1,2}:\d{2}/);
+    if(hm||tm||!cur){let name=hm?hm[1]:line,rest=hm?hm[2].trim():'';name=name.replace(/曲目$/,'').trim();
+      const t=(name.match(/\d{1,2}:\d{2}(\s*[-~－]\s*\d{1,2}:\d{2})?/)||[''])[0];
+      cur={name:name||'場次',time:t,songs:[],people:[],all:false,note:''};sets.push(cur);mode='songs';
+      if(rest){if(/app|接龍|全體/i.test(rest)&&/人員/.test(name))cur.all=true;else cur.songs.push(...rest.split(/[、,，]+/).map(x=>x.trim()).filter(Boolean))}continue}
+    if(/app|接龍明細|全體/i.test(line)&&mode==='people'){cur.all=true;continue}
+    cur.note+=(cur.note?' ':'')+line}
+  return sets}
+const setsText=e=>{const st=e&&e.stage;if(!st||Array.isArray(st))return '';return st.setsText||(Array.isArray(st.prog)?st.prog.join('\n'):'')};
+const setsOf=e=>parseSets(setsText(e));
+const progOf=e=>setsOf(e).map(x=>x.name);
+function mySets(e){const ME=myName();if(!ME)return [];const goes=e.id&&S.events[e.id]?tally(e.id).go.some(x=>x.m.name===ME):false;
+  return setsOf(e).filter(x=>x.all?goes:x.people.some(n=>n===ME||(n.length>=2&&ME.endsWith(n)))).map(x=>x.name)}
+function setPeople(e,x){if(x.all){const n=e&&e.id&&S.events[e.id]?tally(e.id).go.length:0;return '全體報名參加的人'+(n?'（'+n+' 人）':'')}return x.people.length?x.people.join('、'):'待定'}
 function canEd(mid){return S.canWrite&&(mid===me||S.unlocked)}
 function compStep(eid,mid){const e=S.events[eid],r=S.rsvps[eid+'_'+mid];
   if(!e||!e.companion||!r||stOf(r)!==optsOf(e)[0]||!canEd(mid))return '';
@@ -295,7 +317,7 @@ function card(e){
     <div class="evb">
       ${k!=='show'||isNew(e.id)?`<div class="row">${k!=='show'?`<span class="ktag k-${k}">${KINDS[k]}</span>`:''}${isNew(e.id)?'<span class="ktag newtag">新</span>':''}</div>`:''}
       <button class="evt" data-act="open" data-e="${e.id}">${esc(e.title)}</button>
-      <div class="meta"><span>${esc(timeStr(e))}${e.gather?'（'+esc(e.gather)+' 集合）':''}</span>${progTimes(e).length?`<span>🎷 上場 ${progTimes(e).join('、')}</span>`:''}<span>${esc(e.place)}</span><span>${esc(e.unit)}</span></div>
+      <div class="meta"><span>${esc(timeStr(e))}${e.gather?'（'+esc(e.gather)+' 集合）':''}</span>${setsOf(e).length>1?`<span>🎷 ${setsOf(e).length} 個場次${mySets(e).length?'，你上：'+esc(mySets(e).join('、')):''}</span>`:''}<span>${esc(e.place)}</span><span>${esc(e.unit)}</span></div>
       <div class="row">${t.opts.map((o,i)=>`<span class="cnt ${i?'lv':'go'}">${esc(o)} ${t.groups[o].length}${!i&&t.guests?'＋伴 '+t.guests:''}</span>`).join('')}<span class="cnt no">未回覆 ${t.no.length}</span>${e.allowSolo?'<span class="cnt solo">開放獨奏報名</span>':''}${(e.photos||[]).length?'<span class="atttag">📎 附件</span>':''}</div>
       ${stageCard(e)}
       <div class="row">${me&&S.members[me]?seg(e.id,me)+compStep(e.id,me):'<span class="note">先在上方「我是」輸入姓名，再報名</span>'}<button class="link" data-act="open" data-e="${e.id}">${k==='show'?'看名單與曲目':'看說明與名單'}</button></div>
@@ -321,7 +343,6 @@ function vDetail(e){
       ${e.inviter?`<dt>邀請人</dt><dd>${esc(e.inviter)}</dd>`:''}
       ${timeStr(e)?`<dt>時間</dt><dd>${esc(timeStr(e))}</dd>`:''}
       ${e.gather?`<dt>集合時間</dt><dd>${esc(e.gather)}</dd>`:''}
-      ${progOf(e).length?`<dt>上場</dt><dd>${progOf(e).map(esc).join('<br>')}</dd>`:''}
       ${e.place?`<dt>地點</dt><dd>${esc(e.place)}<a class="navbtn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener">📍 導航</a></dd>`:''}
       ${e.companion||kindOf(e)==='show'?`<dt>攜伴</dt><dd>${e.companion?'可以':'不可'}</dd>`:''}
       ${e.dressF||e.dressM?`<dt>服裝</dt><dd>${e.dressF&&e.dressF===e.dressM?esc(e.dressF):[e.dressF&&'💃 女生：'+esc(e.dressF),e.dressM&&'🕺 男生：'+esc(e.dressM)].filter(Boolean).join('<br>')||'—'}</dd>`:''}
@@ -336,6 +357,7 @@ function vDetail(e){
     <div>${solos.map((x,i)=>`<div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(x.performers)}${x.title?' － '+esc(x.title):''}</span>${S.canWrite?(S.confirmDel==='solo:'+x.id?`<button data-act="solodel" data-id="${x.id}" style="color:var(--leave)">確定移除</button><button data-act="nodel">取消</button>`:`<button data-act="solomv" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button data-act="solomv" data-i="${i}" data-d="1" aria-label="下移"${i<solos.length-1?'':' disabled'}>↓</button><button class="link" data-act="soloask" data-id="${x.id}">移除</button>`):''}</div>`).join('')||'<p class="note">還沒有人報名獨奏或重奏。</p>'}</div>
     ${e.allowSolo&&S.canWrite?`<form class="row" id="soloForm" data-e="${e.id}"><input id="s_who" aria-label="表演者" placeholder="表演者（重奏請寫全部的人）" value="${esc(me&&S.members[me]?S.members[me].name:'')}" required><input id="s_title" aria-label="曲目" placeholder="曲目" required><button class="primary" type="submit">新增我的曲目</button></form><p class="note">這場開放獨奏／重奏，想上台的團員請在這裡加上自己的曲目。調整順序需要管理密碼。</p>`:''}
   </section>`:''}
+  ${setsHtml(e)}
   ${stageDetail(e)}
   ${(e.photos||[]).length?`<section class="panel"><h3>📎 附件（點照片可以放大）</h3><div class="att">${e.photos.map(id=>`<a href="${photoUrl(id,2000)}" target="_blank" rel="noopener"><img src="${photoUrl(id,500)}" alt="活動附件照片" loading="lazy"></a>`).join('')}</div></section>`:''}
   <section class="panel">
@@ -369,9 +391,15 @@ function vForm(e){
     <label>集合時間<input id="f_gather" value="${v('gather')}" placeholder="例：14:40"></label>
     <label>開始時間<input id="f_start" type="time" value="${v('start')}"></label>
     <label>結束時間<input id="f_end" type="time" value="${v('end')}"></label>
-    <label class="w">🎷 上場時間／場次（一行一場，只有一場可以不填）<textarea id="f_prog" rows="3" placeholder="例：
-17:15 開場（15分鐘）
-19:00-19:15 第二場">${esc(progOf(S.form).join('\n'))}</textarea></label>
+    <label class="w">🎷 場次安排（只有一場可以不填）<textarea id="f_prog" rows="6" placeholder="例：
+典禮前開場曲目：
+1.月兒像檸檬
+2.上海灘
+參加人員：如App接龍明細
+餐會中串場曲目 19:00：
+1.掌聲響起
+參加人員：
+1.孫志仲">${esc(setsText(S.form))}</textarea></label>
     <label class="w">地點<input id="f_place" value="${v('place')}"></label>
     <label class="xtra">攜伴<select id="f_companion"><option value="0">不可</option><option value="1"${e.companion?' selected':''}>可以</option></select></label>
     <label class="xtra">曲目說明<input id="f_songNote" value="${v('songNote')}" placeholder="例：團奏（請團員帶譜）"></label>
@@ -547,6 +575,10 @@ function stageFull(eid){const st=stageOf(S.events[eid]);if(!st)return '';const M
   return `<div class="where">${inIt?`紅色圓圈＋黃框就是你（${esc(shortN(ME))}）。`:ME?'這場的站位表裡沒有你的名字。':'在上方「我是」輸入姓名，就會標出你的位置。'}</div>
   <div class="row"><span class="seg"><button class="${S.sflip?'':'on go'}" data-act="sflip" data-v="0">從觀眾看</button><button class="${S.sflip?'on go':''}" data-act="sflip" data-v="1">從台上看</button></span></div>
   <div data-stg="${eid}" data-flip="${S.sflip?1:0}"></div><div class="slst">${stageList(st.rows)}</div>`}
+function setsHtml(e){const ss=setsOf(e);if(!ss.length)return '';const ME=myName();
+  return `<section class="panel"><h3>🎷 場次安排（${ss.length} 場）</h3>${ss.map((x,k)=>`<div class="setbox"><div class="seth"><b>${k+1}. ${esc(x.name)}</b>${x.time&&!x.name.includes(x.time)?`<span>${esc(x.time)}</span>`:''}</div>
+  ${x.songs.length?`<ol class="setsongs">${x.songs.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<p class="note">曲目待定</p>'}
+  <p class="setp">👥 ${x.all?esc(setPeople(e,x)):x.people.length?x.people.map(n=>n===ME||(ME&&ME.endsWith(n)&&n.length>=2)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、'):'人員待定'}</p>${x.note?`<p class="note">${esc(x.note)}</p>`:''}</div>`).join('')}</section>`}
 function stageCard(e){if(!stageOf(e))return '';const o=S.mf&&S.mf[e.id];
   return `<div><button class="mfold" data-act="mfold" data-e="${e.id}">🎷 已排站位<small>${o?'收起來 ▴':'點開看 ▾'}</small></button>${o?`<button class="mini" data-act="sheet" data-e="${e.id}" aria-label="看大圖"><span style="display:block" data-stg="${e.id}" data-mini="1"></span><span class="mh">點圖看大圖 ›</span></button>`:''}</div>`}
 function stageDetail(e){if(!stageOf(e))return '';
@@ -600,11 +632,12 @@ const dayStr=e=>{const d=parse(e.date);return (d.getMonth()+1)+'/'+d.getDate()+'
 function basics(e){const L=[];
   if(e.gather)L.push('⏰ 集合 '+e.gather);
   if(timeStr(e))L.push('🕐 '+(e.gather?'開始 ':'時間 ')+timeStr(e));
-  const pg=progOf(e);if(pg.length===1)L.push('🎷 上場 '+pg[0]);else if(pg.length)L.push('🎷 上場：',...pg.map(x=>'　・'+x));
   if(e.place)L.push('📍 '+e.place);return L}
 function dressLines(e){if(!e.dressF&&!e.dressM)return [];if(e.dressF&&e.dressF===e.dressM)return ['👔 服裝：'+e.dressF];
   return [...(e.dressF?['👗 女生：'+e.dressF]:[]),...(e.dressM?['👔 男生：'+e.dressM]:[])]}
-function songsLine(e){return (e.songs||[]).length?['🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':'')]:e.songNote?['🎵 '+e.songNote]:[]}
+function setsLines(e){const ss=setsOf(e);if(!ss.length)return [];const L=['','🎷 場次安排：'];
+  ss.forEach((x,k)=>{L.push('【'+x.name+(x.time&&!x.name.includes(x.time)?' '+x.time:'')+'】'+(x.songs.length?x.songs.join('、'):'曲目待定'));L.push('　人員：'+setPeople(e,x))});return L}
+function songsLine(e){if(setsOf(e).length)return setsLines(e);return (e.songs||[]).length?['🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':'')]:e.songNote?['🎵 '+e.songNote]:[]}
 function soloList(e){if(!e.allowSolo)return [];const so=Object.values(S.solos).filter(x=>x.eventId===e.id).sort((a,b)=>(a.at||0)-(b.at||0));
   return ['','🎤 個人獨奏/重奏請接龍（名字－曲名）：',...so.map((x,i)=>pad(i+1)+'.'+x.performers+(x.title?'－'+x.title:'')),pad(so.length+1)+'.']}
 function chainList(e){const t=tally(e.id),L=[t.opts[0]==='參加'?'✅可以參加的團員請接龍：':'✅'+t.opts[0]+'的請接龍：'];
@@ -618,7 +651,7 @@ function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e),'「
   if(t.no.length)L.push('還沒回覆：'+t.no.map(m=>m.name).join('、'),'麻煩回覆一下，謝謝 🙏');else L.push('大家都回覆了，謝謝 🙏');
   L.push('','👉 活動簿：',evLink(e),'（或直接在下面接龍）','',...chainList(e));return L.join('\n')}
 function msgSoon(e){const L=['📅【活動提醒】'+whenWord(e),'「'+e.title+'」','',...basics(e),...dressLines(e)];
-  if((e.songs||[]).length)L.push('🎵 '+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':''));else if(e.songNote)L.push('🎵 '+e.songNote);
+  if(setsOf(e).length)L.push(...setsLines(e));else if((e.songs||[]).length)L.push('🎵 '+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':''));else if(e.songNote)L.push('🎵 '+e.songNote);
   if(stageOf(e))L.push('🎷 演奏站位已排好');
   L.push('','👉 詳細內容（導航、站位、名單）或要請假：',evLink(e));return L.join('\n')}
 function lineBox(e){return `<section class="panel"><h3>📣 發到 LINE 群組（按了會複製，再到 LINE 貼上）</h3>
@@ -702,7 +735,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='copy'){const ev0=S.events[e],k=b.dataset.k,t=k==='start'?msgStart(ev0):k==='mid'?msgMid(ev0):k==='soon'?msgSoon(ev0):chainText(ev0);try{await navigator.clipboard.writeText(t);say('已複製，請到 LINE 群組貼上。')}catch(x){S.copyText=t;render(true);const c=$('#copyBox');if(c){c.focus();c.select()}}}
 });
 function formData(){const g=id=>{const el=$('#'+id);return el?el.value.trim():''};
-  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],prog:g('f_prog').split('\n').map(x=>x.trim()).filter(Boolean)},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
+  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],setsText:g('f_prog').trim()},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
 let draftT=null;
 function saveDraft(){if(!S.form||S.form.id)return;clearTimeout(draftT);draftT=setTimeout(()=>{try{localStorage.setItem('sax-draft',JSON.stringify(formData()))}catch(e){}},400)}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#evForm')&&e.target.id!=='f_paste')saveDraft()});
@@ -735,7 +768,15 @@ function rosterHtml0(){const r=S.form&&S.form.roster,sp=S.form&&S.form.stagePast
 function parseInto(txt){
   if(!txt.trim()){say('請先把接龍文字貼到框框裡。');return}
   const o={},songs=[],notes=[],bullets=[],roster={go:[],leave:[]},stg={};let inSongs=false,inDress=false,inProg=false,solo=false,found=0,mode='';const prog=[],soloIn=[];const o2=(splitOpts((($('#f_options')||{}).value)||'')[1])||'請假';
-  const lines=txt.replace(/\r/g,'').replace(/：/g,':').replace(/～/g,'~').split('\n');
+  let lines=txt.replace(/\r/g,'').replace(/：/g,':').replace(/～/g,'~').split('\n');
+  const setLines=[];{let inSet=false;const keep=[];const SH=/^(上場時間|上場|場次安排|場次|流程|節目流程)\s*:/;
+    for(const raw of lines){const l=raw.replace(/^[\s✅☑✔️⭐️▪•·\-–]+/u,'').trim();
+      if(SH.test(l)){inSet=true;const r=l.replace(/^[^:]*:\s*/,'');if(r)setLines.push(r);continue}
+      if(/^.+?曲目\s*:/.test(l)&&!/^曲目/.test(l)&&!/^\d/.test(l)){inSet=true;setLines.push(l);continue}
+      if(inSet){if(SET_LABEL.test(l)){inSet=false;keep.push(raw);continue}setLines.push(l);continue}
+      keep.push(raw)}
+    lines=keep}
+  const firstLine=(txt.split('\n').map(x=>x.trim()).find(Boolean)||'');
   for(let raw of lines){
     const bm=raw.trim().match(/^[◦○●・]\s*(.+)$/);if(bm){bullets.push(bm[1].trim());continue}
     const line=raw.replace(/^[\s✅☑✔️⭐️▪•·\-–]+/u,'').trim(); if(!line){continue}
@@ -775,6 +816,8 @@ function parseInto(txt){
     if(/^曲目(待定|未定)/.test(line)&&!o.songNote){o.songNote=line.replace(/^曲目/,'曲目');found++;continue}
     if(/^📌/.test(line)){notes.push(line.replace(/^📌\s*/,''));continue}
   }
+  if(setLines.length)found++;
+  if(found&&!o.title&&!(S.form&&S.form.id)&&firstLine&&!/:/.test(firstLine))o.title=firstLine.slice(0,60);
   if(!found&&S.form&&S.form.id){notes.push(...lines.map(l=>l.trim()).filter(Boolean))}
   else if(!found){const all=txt.trim(),first=lines.map(l=>l.trim()).find(Boolean)||'';
     o.title=first.slice(0,40);o.date=parseDate(all);const rest=lines.map(l=>l.trim()).filter(l=>l&&!/^[◦○●・]/.test(l));if(rest[0]===first)rest.shift();notes.splice(0,notes.length,rest.join('\n'));
@@ -786,7 +829,7 @@ function parseInto(txt){
   else if(bullets.length)$('#f_options').value=bullets.join('、');
   if(o.opts)$('#f_options').value=splitOpts(o.opts).join('、');
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null&&v!=='')el.value=v};
-  if(prog.length)set('f_prog',prog.join('\n'));
+  if(setLines.length)set('f_prog',setLines.join('\n'));
   set('f_title',o.title);set('f_unit',o.unit);set('f_inviter',o.inviter);set('f_date',o.date);set('f_gather',o.gather);set('f_start',o.start);set('f_end',o.end);set('f_place',o.place);set('f_songNote',o.songNote);set('f_dressF',o.dressF);set('f_dressM',o.dressM);
   if(o.companion!=null)$('#f_companion').value=o.companion?'1':'0';
   if(solo)$('#f_allowSolo').value='1';
@@ -837,7 +880,7 @@ document.addEventListener('submit',async ev=>{
     return}
   if(ev.target.id==='evForm'){
     const pend=g('f_song'); if(pend)(S.form.songs||(S.form.songs=[])).push(pend);
-    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],prog:g('f_prog').split('\n').map(x=>x.trim()).filter(Boolean)},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
+    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],setsText:g('f_prog').trim()},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
     if(!data.title||!data.date) return;
     if(S.uploading){say('照片還在上傳，請稍等一下再按「儲存」。');return}
     if(S.saving) return; S.saving=true; S.lastRoster=S.form.roster||null; S.lastSolos=S.form.soloIn||[];
