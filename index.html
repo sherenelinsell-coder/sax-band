@@ -204,7 +204,7 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1339</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -236,6 +236,10 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
+const APP_V='1214-1339';let vChecked=0;
+async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
+  try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
+    if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
 async function load(){
   try{const j=await api({op:'all'}); if(pending) return;
     for(const c of ['events','members','rsvps','solos','buys','orders']){const o={};(j.data[c]||[]).forEach(x=>o[x.id]=x);S[c]=o}
@@ -916,8 +920,8 @@ async function boot(){
   try{const c=JSON.parse(localStorage.getItem('sax-cache')||'null');if(c){for(const k of ['events','members','rsvps','solos','buys','orders']){const o={};(c[k]||[]).forEach(x=>o[x.id]=x);S[k]=o}initSeen();S.loaded=true;render(true)}}catch(e){}
   await load();
   {const m=location.hash.match(/^#e=([\w-]+)/);if(m&&S.events[m[1]]){S.tab='list';S.detail=m[1];markSeen(m[1]);render(true);scrollTo(0,0)}}
-  setInterval(()=>{if(!document.hidden&&!pending)load()},20000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){S.hiddenAt=Date.now()}else if(Date.now()-(S.hiddenAt||0)>60000){S.fresh=false;if(!pending)load()}});
+  setInterval(()=>{if(!document.hidden&&!pending)load();if(!document.hidden)checkVersion()},20000);checkVersion();
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){S.hiddenAt=Date.now()}else if(Date.now()-(S.hiddenAt||0)>60000){S.fresh=false;vChecked=0;checkVersion();if(!pending)load()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pending)load()});
 }
 boot();
