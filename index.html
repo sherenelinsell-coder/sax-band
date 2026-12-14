@@ -137,6 +137,10 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
 .thumbs{display:flex;flex-wrap:wrap;gap:8px}
 .thumbs div{position:relative} .thumbs img{width:76px;height:76px;object-fit:cover;border-radius:10px;display:block}
 .thumbs button{position:absolute;top:-6px;right:-6px;padding:0 7px;font-size:.8rem;background:var(--surface)}
+.songrow{border-top:1px solid var(--line)}.songrow .mem{border-top:0}
+.whobtn{border:0;background:none;padding:2px 0;color:var(--muted);font-size:.88rem;text-align:left}.whobtn.has{color:var(--brass);font-weight:700}
+.whopick{background:var(--brass-soft);border-radius:12px;padding:8px;margin:4px 0 8px;display:flex;flex-direction:column;gap:6px}
+.songwho{font-size:.88rem;color:var(--brass)}
 .setcard{border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0;background:#fffaf0;display:flex;flex-direction:column;gap:6px}
 .setno{font-size:1.1rem;color:var(--brass)}.setrow label{flex:1;min-width:8em}.setrow .tm{flex:0 0 7em;min-width:0}
 .pill{border-radius:999px}.pill.on{background:var(--brass);border-color:var(--brass);color:#fff;font-weight:700}
@@ -208,7 +212,7 @@ table.st th,table.st td{text-align:left;padding:6px 4px;border-bottom:1px solid 
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1356</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1214-1407</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -240,7 +244,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1214-1356';let vChecked=0;
+const APP_V='1214-1407';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -295,17 +299,24 @@ function parseSets(text){const sets=[];let cur=null,mode='songs';
     const hm=line.match(/^(.+?)\s*:\s*(.*)$/);const tm=line.match(/^\d{1,2}:\d{2}/);
     if(hm||tm||!cur){let name=hm?hm[1]:line,rest=hm?hm[2].trim():'';name=name.replace(/曲目$/,'').trim();
       const t=(name.match(/\d{1,2}:\d{2}(\s*[-~－]\s*\d{1,2}:\d{2})?/)||[''])[0];
-      cur={name:name||'場次',time:t,songs:[],people:[],all:false,note:''};sets.push(cur);mode='songs';
+      cur={name:name,time:t,songs:[],people:[],all:false,note:''};sets.push(cur);mode='songs';
       if(rest){if(/app|接龍|全體/i.test(rest)&&/人員/.test(name))cur.all=true;else cur.songs.push(...rest.split(/[、,，]+/).map(x=>x.trim()).filter(Boolean))}continue}
     if(/app|接龍明細|全體/i.test(line)&&mode==='people'){cur.all=true;continue}
     cur.note+=(cur.note?' ':'')+line}
   return sets}
 const setsText=e=>{const st=e&&e.stage;if(!st||Array.isArray(st))return '';return st.setsText||(Array.isArray(st.prog)?st.prog.join('\n'):'')};
-const normSet=x=>({name:String(x.name||'').trim()||'場次',time:String(x.time||'').trim(),songs:(x.songs||[]).filter(Boolean),people:(x.people||[]).filter(Boolean),all:!!x.all,note:x.note||''});
-const setsOf=e=>{const st=e&&e.stage;if(st&&!Array.isArray(st)&&Array.isArray(st.sets)&&st.sets.length)return st.sets.map(normSet);return parseSets(setsText(e))};
+function splitWho(v){const m=String(v).match(/^(.*?)\s*[（(]([^）)]*)[）)]\s*$/);if(!m)return [v,[]];const inner=m[2];
+  const names=memList().map(x=>x.name);const hit=names.some(n=>inner.includes(n)||(n.length>=3&&inner.includes(n.slice(1))));
+  if(!hit&&!/合奏|重奏|獨奏|老師/.test(inner))return [v,[]];
+  return [m[1].trim(),inner.replace(/合奏|重奏|獨奏|演奏|吹奏/g,'').split(/[、,，+＋&和與\s]+/).map(x=>x.trim()).filter(Boolean)]}
+const normSet=x=>{const S0=x.songs||[],W0=x.who||[];const songs=[],who=[];S0.forEach((t,i)=>{if(!t)return;let w=Array.isArray(W0[i])?W0[i].filter(Boolean):[];if(!w.length&&!Array.isArray(x.who)){const sp=splitWho(t);t=sp[0];w=sp[1]}songs.push(t);who.push(w)});
+  return {name:String(x.name||'').trim(),time:String(x.time||'').trim(),songs,who,people:(x.people||[]).filter(Boolean),all:!!x.all,note:x.note||''}};
+const setsOf=e=>{const st=e&&e.stage;if(st&&!Array.isArray(st)&&Array.isArray(st.sets)&&st.sets.length)return st.sets.map(normSet);return parseSets(setsText(e)).map(normSet)};
+const setLabel=(x,k)=>x.name||('第 '+(k+1)+' 場');
+const isMe=(n,ME)=>!!ME&&(n===ME||(n.length>=2&&ME.endsWith(n)));
 const progOf=e=>setsOf(e).map(x=>x.name);
 function mySets(e){const ME=myName();if(!ME)return [];const goes=e.id&&S.events[e.id]?tally(e.id).go.some(x=>x.m.name===ME):false;
-  return setsOf(e).filter(x=>x.all?goes:x.people.some(n=>n===ME||(n.length>=2&&ME.endsWith(n)))).map(x=>x.name)}
+  return setsOf(e).map((x,k)=>({x,k})).filter(({x})=>(x.all?goes:x.people.some(n=>isMe(n,ME)))||x.who.some(w=>w.some(n=>isMe(n,ME)))).map(({x,k})=>setLabel(x,k))}
 function setPeople(e,x){if(x.all){const n=e&&e.id&&S.events[e.id]?tally(e.id).go.length:0;return '全體報名參加的人'+(n?'（'+n+' 人）':'')}return x.people.length?x.people.join('、'):'待定'}
 function canEd(mid){return S.canWrite&&(mid===me||S.unlocked)}
 function compStep(eid,mid){const e=S.events[eid],r=S.rsvps[eid+'_'+mid];
@@ -376,26 +387,38 @@ function vDetail(e){
     ${S.unlocked?'<p class="note">團長模式：可以幫任何團員登記或修改攜伴。再按一次同一個按鈕會取消登記。</p>':'<p class="note">只有本人和團長可以修改參加、請假與攜伴。</p><div class="row"><button data-act="unlockrsvp">團長代為登記（需密碼）</button></div>'}
   </section></div>`;
 }
-function playEd(){const f=S.form;if(!Array.isArray(f.sets))f.sets=setsOf(f).map(x=>({...x}));
-  if(!f.sets.length)return `<p class="note">只有一場時，直接在下面加曲目就好。</p><div id="songEd">${songEd()}</div>
-    <button type="button" class="bigadd" data-act="setsplit">＋ 分成好幾個場次（例：開場、餐會中各吹不同曲目）</button>`;
-  const mem=memList();
-  return f.sets.map((x,k)=>`<div class="setcard"><div class="row" style="justify-content:space-between"><b class="setno">第 ${k+1} 場</b><span class="row">
+function playEd(){const f=S.form;
+  if(!Array.isArray(f.sets)||!f.sets.length){const ss=setsOf(f);f.sets=ss.length?ss.map(x=>({...x,songs:[...x.songs],who:x.who.map(w=>[...w]),people:[...x.people]})):[{name:'',time:'',songs:[...(f.songs||[])],who:(f.songs||[]).map(()=>[]),people:[],all:true}]}
+  const multi=f.sets.length>1||f.multi;const mem=memList();
+  const card=(x,k)=>`<div class="setcard">${multi?`<div class="row" style="justify-content:space-between"><b class="setno">第 ${k+1} 場</b><span class="row">
     <button type="button" data-act="setmv" data-k="${k}" data-d="-1" aria-label="這場往前"${k?'':' disabled'}>↑</button><button type="button" data-act="setmv" data-k="${k}" data-d="1" aria-label="這場往後"${k<f.sets.length-1?'':' disabled'}>↓</button><button type="button" data-act="setdel" data-k="${k}">刪除這場</button></span></div>
-    <div class="row setrow"><label>名稱<input data-sk="${k}" data-sf="name" value="${esc(x.name==='場次'?'':x.name)}" placeholder="例：典禮前開場"></label><label class="tm">時間<input data-sk="${k}" data-sf="time" value="${esc(x.time)}" placeholder="例：17:15"></label></div>
-    <div class="lab">曲目</div>${x.songs.map((t,i)=>`<div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(t)}</span><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="1" aria-label="下移"${i<x.songs.length-1?'':' disabled'}>↓</button><button type="button" data-act="ssdel" data-k="${k}" data-i="${i}" aria-label="刪除">✕</button></div>`).join('')||'<p class="note">還沒有曲目</p>'}
-    <div class="row"><input id="ss_${k}" list="songList" placeholder="輸入曲名" aria-label="第${k+1}場曲名" style="flex:1;min-width:0"><button type="button" data-act="ssadd" data-k="${k}">加入</button></div>
-    <div class="lab">上場人員</div><div class="row"><button type="button" class="pill${x.all?' on':''}" data-act="setall" data-k="${k}" data-v="1">全體報名參加的人</button><button type="button" class="pill${x.all?'':' on'}" data-act="setall" data-k="${k}" data-v="0">指定人員</button></div>
-    ${x.all?'':`<div class="chips">${mem.map(m=>`<button type="button" class="chip${x.people.includes(m.name)?' sel':''}" data-act="setp" data-k="${k}" data-n="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div><p class="note">點名字選人，再點一次取消。${x.people.length?'已選 '+x.people.length+' 人':''}</p>`}
-  </div>`).join('')+`<button type="button" class="bigadd" data-act="setadd">＋ 新增一個場次</button><datalist id="songList">${[...new Set(evList().flatMap(e=>[...(e.songs||[]),...setsOf(e).flatMap(x=>x.songs)]))].map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`}
-function playAct(a,b){const f=S.form,L=f.sets,k=Number(b.dataset.k),i=Number(b.dataset.i),d=Number(b.dataset.d);
-  if(a==='setsplit'){f.sets=[{name:'',time:'',songs:[...(f.songs||[])],people:[],all:true},{name:'',time:'',songs:[],people:[],all:true}];f.songs=[]}
-  else if(a==='setadd')L.push({name:'',time:'',songs:[],people:[],all:true});
-  else if(a==='setdel'){if(!confirm2(b))return;L.splice(k,1);if(L.length===1){f.songs=L[0].songs;f.sets=[]}}
+    <div class="row setrow"><label>名稱<input data-sk="${k}" data-sf="name" value="${esc(x.name)}" placeholder="例：典禮前開場"></label><label class="tm">時間<input data-sk="${k}" data-sf="time" value="${esc(x.time)}" placeholder="例：17:15"></label></div>`:''}
+    <div class="lab">曲目</div>${x.songs.map((t,i)=>{const w=x.who[i]||[],open=S.form.wEdit===k+'-'+i;return `<div class="songrow"><div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(t)}<br><button type="button" class="whobtn${w.length?' has':''}" data-act="ssw" data-k="${k}" data-i="${i}">👥 ${w.length?esc(w.join('、')):'誰吹？（不選＝大家一起）'}</button></span><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="1" aria-label="下移"${i<x.songs.length-1?'':' disabled'}>↓</button><button type="button" data-act="ssdel" data-k="${k}" data-i="${i}" aria-label="刪除">✕</button></div>
+      ${open?`<div class="whopick"><p class="note">點選這首曲子的演奏者（獨奏選 1 人、合奏選 2 人以上），再點一次取消：</p><div class="chips">${[...mem.map(m=>m.name),...w.filter(n=>!mem.some(m=>m.name===n))].map(n=>`<button type="button" class="chip${w.includes(n)?' sel':''}" data-act="sswp" data-k="${k}" data-i="${i}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <div class="row"><input id="sw_${k}_${i}" placeholder="非團員，例：侯老師" aria-label="其他演奏者" style="flex:1;min-width:0"><button type="button" data-act="sswadd" data-k="${k}" data-i="${i}">加入</button></div>
+        <div class="row"><button type="button" class="pill on" data-act="ssw" data-k="${k}" data-i="${i}">完成</button>${w.length?`<button type="button" data-act="sswclr" data-k="${k}" data-i="${i}">改回大家一起</button>`:''}</div></div>`:''}</div>`}).join('')||'<p class="note">還沒有曲目</p>'}
+    <div class="row"><input id="ss_${k}" list="songList" placeholder="輸入曲名" aria-label="${multi?'第'+(k+1)+'場':''}曲名" style="flex:1;min-width:0"><button type="button" data-act="ssadd" data-k="${k}">加入曲目</button></div>
+    ${multi?`<div class="lab">這場上場人員</div><div class="row"><button type="button" class="pill${x.all?' on':''}" data-act="setall" data-k="${k}" data-v="1">全體報名參加的人</button><button type="button" class="pill${x.all?'':' on'}" data-act="setall" data-k="${k}" data-v="0">指定人員</button></div>
+    ${x.all?'':`<div class="chips">${mem.map(m=>`<button type="button" class="chip${x.people.includes(m.name)?' sel':''}" data-act="setp" data-k="${k}" data-n="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div><p class="note">點名字選人，再點一次取消。${x.people.length?'已選 '+x.people.length+' 人':''}</p>`}`:''}
+  </div>`;
+  return f.sets.map(card).join('')+(multi?`<button type="button" class="bigadd" data-act="setadd">＋ 新增一個場次</button>`:`<button type="button" class="bigadd" data-act="setsplit">＋ 分成好幾個場次（例：開場、餐會中各吹不同曲目）</button>`)
+   +`<datalist id="songList">${[...new Set(evList().flatMap(e=>[...(e.songs||[]),...setsOf(e).flatMap(x=>x.songs)]))].map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>`}
+function playOut(){const f=S.form;if(!f||!Array.isArray(f.sets))return {songs:(f&&f.songs)||[],sets:[]};
+  const L=f.sets.map(normSet).filter((x,k,a)=>a.length===1||x.name||x.time||x.songs.length||x.people.length);
+  if(L.length===1&&!L[0].name&&!L[0].time&&L[0].all&&!L[0].note&&L[0].who.every(w=>!w.length))return {songs:L[0].songs,sets:[]};
+  if(!L.length)return {songs:[],sets:[]};return {songs:[],sets:L}}
+function playAct(a,b){const f=S.form,L=f.sets,k=Number(b.dataset.k),i=Number(b.dataset.i),d=Number(b.dataset.d);const W=k>=0&&L[k]?(L[k].who||(L[k].who=[])):null;
+  if(a==='setsplit'){f.multi=true;L.push({name:'',time:'',songs:[],who:[],people:[],all:true})}
+  else if(a==='setadd')L.push({name:'',time:'',songs:[],who:[],people:[],all:true});
+  else if(a==='setdel'){if(!confirm2(b))return;L.splice(k,1);if(L.length<=1)f.multi=false;if(!L.length)L.push({name:'',time:'',songs:[],who:[],people:[],all:true})}
   else if(a==='setmv'){const j=k+d;if(j>=0&&j<L.length)[L[k],L[j]]=[L[j],L[k]]}
-  else if(a==='ssadd'){const el=$('#ss_'+k),v=el&&el.value.trim();if(v)L[k].songs.push(v)}
-  else if(a==='ssdel')L[k].songs.splice(i,1);
-  else if(a==='ssmv'){const S2=L[k].songs,j=i+d;if(j>=0&&j<S2.length)[S2[i],S2[j]]=[S2[j],S2[i]]}
+  else if(a==='ssadd'){const el=$('#ss_'+k),v=el&&el.value.trim();if(v){const sp=splitWho(v);L[k].songs.push(sp[0]);W[L[k].songs.length-1]=sp[1]}}
+  else if(a==='ssdel'){L[k].songs.splice(i,1);W.splice(i,1);S.form.wEdit=null}
+  else if(a==='ssmv'){const S2=L[k].songs,j=i+d;if(j>=0&&j<S2.length){[S2[i],S2[j]]=[S2[j],S2[i]];[W[i],W[j]]=[W[j],W[i]]}S.form.wEdit=null}
+  else if(a==='ssw'){S.form.wEdit=S.form.wEdit===k+'-'+i?null:k+'-'+i}
+  else if(a==='sswp'){const w=W[i]||(W[i]=[]),n=b.dataset.n,x=w.indexOf(n);if(x<0)w.push(n);else w.splice(x,1)}
+  else if(a==='sswadd'){const el=$('#sw_'+k+'_'+i),v=el&&el.value.trim();if(v){const w=W[i]||(W[i]=[]);if(!w.includes(v))w.push(v)}}
+  else if(a==='sswclr'){W[i]=[];S.form.wEdit=null}
   else if(a==='setall')L[k].all=b.dataset.v==='1';
   else if(a==='setp'){const n=b.dataset.n,P=L[k].people,x=P.indexOf(n);if(x<0)P.push(n);else P.splice(x,1)}
   $('#playEd').innerHTML=playEd();saveDraft();if(a==='ssadd'){const el=$('#ss_'+k);if(el)el.focus()}}
@@ -600,9 +623,10 @@ function stageFull(eid){const st=stageOf(S.events[eid]);if(!st)return '';const M
   <div class="row"><span class="seg"><button class="${S.sflip?'':'on go'}" data-act="sflip" data-v="0">從觀眾看</button><button class="${S.sflip?'on go':''}" data-act="sflip" data-v="1">從台上看</button></span></div>
   <div data-stg="${eid}" data-flip="${S.sflip?1:0}"></div><div class="slst">${stageList(st.rows)}</div>`}
 function setsHtml(e){const ss=setsOf(e);if(!ss.length)return '';const ME=myName();
-  return `<section class="panel"><h3>🎷 場次安排（${ss.length} 場）</h3>${ss.map((x,k)=>`<div class="setbox"><div class="seth"><b>${k+1}. ${esc(x.name)}</b>${x.time&&!x.name.includes(x.time)?`<span>${esc(x.time)}</span>`:''}</div>
-  ${x.songs.length?`<ol class="setsongs">${x.songs.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<p class="note">曲目待定</p>'}
-  <p class="setp">👥 ${x.all?esc(setPeople(e,x)):x.people.length?x.people.map(n=>n===ME||(ME&&ME.endsWith(n)&&n.length>=2)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、'):'人員待定'}</p>${x.note?`<p class="note">${esc(x.note)}</p>`:''}</div>`).join('')}</section>`}
+  const single=ss.length===1&&!ss[0].name&&!ss[0].time;
+  return `<section class="panel"><h3>${single?'🎵 曲目':'🎷 場次安排（'+ss.length+' 場）'}</h3>${ss.map((x,k)=>`<div class="setbox"${single?' style="border:0;padding:0;background:none"':''}>${single?'':`<div class="seth"><b>${k+1}. ${esc(setLabel(x,k))}</b>${x.time&&!x.name.includes(x.time)?`<span>${esc(x.time)}</span>`:''}</div>`}
+  ${x.songs.length?`<ol class="setsongs">${x.songs.map((t,i)=>`<li>${esc(t)}${(x.who[i]||[]).length?` <span class="songwho">👥 ${x.who[i].map(n=>isMe(n,ME)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、')}</span>`:''}</li>`).join('')}</ol>`:'<p class="note">曲目待定</p>'}
+  ${single&&x.all?'':`<p class="setp">👥 ${x.all?esc(setPeople(e,x)):x.people.length?x.people.map(n=>n===ME||(ME&&ME.endsWith(n)&&n.length>=2)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、'):'人員待定'}</p>`}${x.note?`<p class="note">${esc(x.note)}</p>`:''}</div>`).join('')}</section>`}
 function stageCard(e){if(!stageOf(e))return '';const o=S.mf&&S.mf[e.id];
   return `<div><button class="mfold" data-act="mfold" data-e="${e.id}">🎷 已排站位<small>${o?'收起來 ▴':'點開看 ▾'}</small></button>${o?`<button class="mini" data-act="sheet" data-e="${e.id}" aria-label="看大圖"><span style="display:block" data-stg="${e.id}" data-mini="1"></span><span class="mh">點圖看大圖 ›</span></button>`:''}</div>`}
 function stageDetail(e){if(!stageOf(e))return '';
@@ -660,7 +684,9 @@ function basics(e){const L=[];
 function dressLines(e){if(!e.dressF&&!e.dressM)return [];if(e.dressF&&e.dressF===e.dressM)return ['👔 服裝：'+e.dressF];
   return [...(e.dressF?['👗 女生：'+e.dressF]:[]),...(e.dressM?['👔 男生：'+e.dressM]:[])]}
 function setsLines(e){const ss=setsOf(e);if(!ss.length)return [];const L=['','🎷 場次安排：'];
-  ss.forEach((x,k)=>{L.push('【'+x.name+(x.time&&!x.name.includes(x.time)?' '+x.time:'')+'】'+(x.songs.length?x.songs.join('、'):'曲目待定'));L.push('　人員：'+setPeople(e,x))});return L}
+  const sl=x=>x.songs.map((t,i)=>t+((x.who[i]||[]).length?'（'+x.who[i].join('、')+'）':'')).join('、');
+  if(ss.length===1&&!ss[0].name&&!ss[0].time)return ['🎵 曲目：'+(sl(ss[0])||'待定')];
+  ss.forEach((x,k)=>{L.push('【'+setLabel(x,k)+(x.time&&!x.name.includes(x.time)?' '+x.time:'')+'】'+(x.songs.length?sl(x):'曲目待定'));L.push('　人員：'+setPeople(e,x))});return L}
 function songsLine(e){if(setsOf(e).length)return setsLines(e);return (e.songs||[]).length?['🎵 曲目：'+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':'')]:e.songNote?['🎵 '+e.songNote]:[]}
 function soloList(e){if(!e.allowSolo)return [];const so=Object.values(S.solos).filter(x=>x.eventId===e.id).sort((a,b)=>(a.at||0)-(b.at||0));
   return ['','🎤 個人獨奏/重奏請接龍（名字－曲名）：',...so.map((x,i)=>pad(i+1)+'.'+x.performers+(x.title?'－'+x.title:'')),pad(so.length+1)+'.']}
@@ -713,14 +739,14 @@ document.addEventListener('click',async ev=>{
   else if(a==='parse'){parseInto($('#f_paste').value)}
   else if(a==='clearform'){try{localStorage.removeItem('sax-draft')}catch(e){}S.form={...(S.form.id?{id:S.form.id}:{}),date:todayStr(),companion:false,songs:[]};render(true);say('')}
   else if(a==='edit'&&!S.fresh){say('正在讀取最新資料，請等幾秒再按一次「編輯活動」。');if(!pending)load()}
-  else if(a==='edit'){S.more=false;gate(()=>{S.form={...S.events[e],songs:[...(S.events[e].songs||[])],photos:[...(S.events[e].photos||[])],stage:(st=>st&&!Array.isArray(st)?JSON.parse(JSON.stringify(st)):{on:false,rows:[[],[]]})(S.events[e].stage)};S.form.sets=setsOf(S.events[e]).map(x=>({...x,songs:[...x.songs],people:[...x.people]}));S.ssel=null;render(true);S.formBase=JSON.parse(JSON.stringify({...formData(),id:e}))})}
+  else if(a==='edit'){S.more=false;gate(()=>{S.form={...S.events[e],songs:[...(S.events[e].songs||[])],photos:[...(S.events[e].photos||[])],stage:(st=>st&&!Array.isArray(st)?JSON.parse(JSON.stringify(st)):{on:false,rows:[[],[]]})(S.events[e].stage)};S.form.sets=null;S.form.multi=setsOf(S.events[e]).length>1;S.ssel=null;render(true);S.formBase=JSON.parse(JSON.stringify({...formData(),id:e}))})}
   else if(a==='askdelev'){gate(()=>{S.confirmDel=e;render(true)})}
   else if(a==='soloask'){S.confirmDel='solo:'+b.dataset.id;render(true)}
   else if(a==='solodel'){try{await db.doc('solos/'+b.dataset.id).delete();S.confirmDel=null;render(true)}catch(x){fail(x)}}
   else if(a==='solomv'){const i=Number(b.dataset.i),j=i+Number(b.dataset.d),eid=S.detail;gate(async()=>{
     render(true);const L=Object.values(S.solos).filter(x=>x.eventId===eid).sort((p,q)=>(p.at||0)-(q.at||0));const A=L[i],B=L[j];if(!A||!B)return;
     try{const ta=A.at||0,tb=B.at||0;await db.doc('solos/'+A.id).update({at:tb===ta?tb+(j>i?1:-1):tb});await db.doc('solos/'+B.id).update({at:ta})}catch(x){fail(x)}})}
-  else if(/^(setsplit|setadd|setdel|setmv|ssadd|ssdel|ssmv|setall|setp)$/.test(a)&&S.form){playAct(a,b)}
+  else if(/^(setsplit|setadd|setdel|setmv|ssadd|ssdel|ssmv|setall|setp|ssw|sswp|sswadd|sswclr)$/.test(a)&&S.form){playAct(a,b)}
   else if(a==='sadd'||a==='sup'||a==='sdn'||a==='sdel'){const L=S.form.songs||(S.form.songs=[]),i=Number(b.dataset.i);
     if(a==='sadd'){const v=$('#f_song').value.trim();if(v)L.push(v)}
     else if(a==='sdel')L.splice(i,1);
@@ -760,11 +786,12 @@ document.addEventListener('click',async ev=>{
   else if(a==='copy'){const ev0=S.events[e],k=b.dataset.k,t=k==='start'?msgStart(ev0):k==='mid'?msgMid(ev0):k==='soon'?msgSoon(ev0):chainText(ev0);try{await navigator.clipboard.writeText(t);say('已複製，請到 LINE 群組貼上。')}catch(x){S.copyText=t;render(true);const c=$('#copyBox');if(c){c.focus();c.select()}}}
 });
 function formData(){const g=id=>{const el=$('#'+id);return el?el.value.trim():''};
-  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:(S.form&&S.form.songs)||[],photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:(S.form.sets||[]).map(normSet).filter(x=>x.name!=='場次'||x.songs.length||x.people.length||x.time),setsText:''},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
+  return {...(S.form&&S.form.id?{id:S.form.id}:{}),title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:playOut().songs,photos:(S.form&&S.form.photos)||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:playOut().sets,setsText:''},kind:g('f_kind')||'show',options:splitOpts(g('f_options'))}}
 let draftT=null;
 function saveDraft(){if(!S.form||S.form.id)return;clearTimeout(draftT);draftT=setTimeout(()=>{try{localStorage.setItem('sax-draft',JSON.stringify(formData()))}catch(e){}},400)}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sk!=null&&S.form&&S.form.sets){const x=S.form.sets[Number(t.dataset.sk)];if(x)x[t.dataset.sf]=t.value}if(t.closest&&t.closest('#evForm')&&t.id!=='f_paste')saveDraft()});
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&/^ss_\d+$/.test(t.id)){e.preventDefault();const b=document.querySelector(`[data-act="ssadd"][data-k="${t.id.slice(3)}"]`);if(b)b.click()}});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.id&&/^ss_\d+$/.test(t.id)){e.preventDefault();const b=document.querySelector(`[data-act="ssadd"][data-k="${t.id.slice(3)}"]`);if(b)b.click()}
+  if(e.key==='Enter'&&t.id&&/^sw_\d+_\d+$/.test(t.id)){e.preventDefault();const [,k,i]=t.id.split('_');const b=document.querySelector(`[data-act="sswadd"][data-k="${k}"][data-i="${i}"]`);if(b)b.click()}});
 document.addEventListener('change',e=>{if(e.target.id==='f_stageOn'&&S.form&&S.form.stage){S.form.stage.on=e.target.checked;if(e.target.checked&&!S.form.stage.rows.some(r=>r.length)&&goingNames().length){const L=goingNames(),h=Math.ceil(L.length/2);S.form.stage.rows=[L.slice(h),L.slice(0,h)]}S.ssel=null;stRefresh();return}if(e.target.id==='f_kind'){$('#f_options').value=DEF_OPTS[e.target.value]||'參加、請假';if(!S.more)$('#evForm').classList.toggle('simple',e.target.value!=='show')}if(e.target.closest&&e.target.closest('#evForm'))saveDraft()});
 function hhmm(t){const m=t.match(/(\d{1,2}):(\d{2})/);return m?pad(+m[1])+':'+m[2]:''}
 function parseDate(v){let m=v.match(/(\d{2,4})\s*[.\/\-年]\s*(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
@@ -855,11 +882,11 @@ function parseInto(txt){
   else if(bullets.length)$('#f_options').value=bullets.join('、');
   if(o.opts)$('#f_options').value=splitOpts(o.opts).join('、');
   const set=(id,v)=>{const el=$('#'+id);if(el&&v!=null&&v!=='')el.value=v};
-  if(setLines.length&&S.form){S.form.sets=parseSets(setLines.join('\n')).map(x=>({...x}));if(!songs.length&&S.form.sets.some(x=>x.songs.length)){S.form.songs=[];if(!o.songNote){const sn=$('#f_songNote');if(sn)sn.value=''}}const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
+  if(setLines.length&&S.form){S.form.sets=parseSets(setLines.join('\n')).map(normSet);S.form.multi=S.form.sets.length>1;if(!songs.length&&S.form.sets.some(x=>x.songs.length)){S.form.songs=[];if(!o.songNote){const sn=$('#f_songNote');if(sn)sn.value=''}}const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
   set('f_title',o.title);set('f_unit',o.unit);set('f_inviter',o.inviter);set('f_date',o.date);set('f_gather',o.gather);set('f_start',o.start);set('f_end',o.end);set('f_place',o.place);set('f_songNote',o.songNote);set('f_dressF',o.dressF);set('f_dressM',o.dressM);
   if(o.companion!=null)$('#f_companion').value=o.companion?'1':'0';
   if(solo)$('#f_allowSolo').value='1';
-  if(songs.length){if(S.form.sets&&S.form.sets.length)S.form.sets[0].songs=songs;else S.form.songs=songs;const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
+  if(songs.length&&!setLines.length){const ns=normSet({songs});S.form.sets=[{name:'',time:'',songs:ns.songs,who:ns.who,people:[],all:true}];S.form.multi=false;S.form.songs=ns.songs;const pe=$('#playEd');if(pe)pe.innerHTML=playEd()}
   if(notes.length){const fn=$('#f_note'),cur=fn.value.trim();if(S.form.id&&cur){const add=notes.filter(l=>!cur.includes(l));if(add.length)fn.value=cur+'\n'+add.join('\n')}else fn.value=notes.join('\n')}
   {const ks=Object.keys(stg).map(Number);if(ks.length){const R=[];for(let i=0;i<=Math.max(...ks);i++)R.push(stg[i]||[]);S.form.stage={on:true,rows:R};S.form.stagePasted=true;S.ssel=null;const cb=$('#f_stageOn');if(cb)cb.checked=true;stRefresh()}}
   {const have=new Set(Object.values(S.solos).filter(x=>x.eventId===S.form.id).map(x=>x.performers+'|'+x.title));S.form.soloIn=soloIn.filter(x=>!have.has(x.performers+'|'+x.title))}
@@ -905,8 +932,8 @@ document.addEventListener('submit',async ev=>{
     try{await db.collection('solos').add({eventId:ev.target.dataset.e,by:me||'',performers:who,title,at:Date.now()});say('');render(true)}catch(x){fail(x)}
     return}
   if(ev.target.id==='evForm'){
-    {const fs=$('#f_song'),pend=fs?fs.value.trim():'';if(pend)(S.form.songs||(S.form.songs=[])).push(pend);(S.form.sets||[]).forEach((x,k)=>{const el=$('#ss_'+k),v=el?el.value.trim():'';if(v)x.songs.push(v)})}
-    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:S.form.songs||[],photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:(S.form.sets||[]).map(normSet).filter(x=>x.name!=='場次'||x.songs.length||x.people.length||x.time),setsText:''},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
+    {(S.form.sets||[]).forEach((x,k)=>{const el=$('#ss_'+k),v=el?el.value.trim():'';if(v){const sp=splitWho(v);x.songs.push(sp[0]);(x.who||(x.who=[]))[x.songs.length-1]=sp[1]}})}
+    const data={title:g('f_title'),unit:g('f_unit'),inviter:g('f_inviter'),date:g('f_date'),gather:g('f_gather'),start:g('f_start'),end:g('f_end'),place:g('f_place'),companion:g('f_companion')==='1',songNote:g('f_songNote'),dressF:g('f_dressF'),dressM:g('f_dressM'),songs:playOut().songs,photos:S.form.photos||[],allowSolo:g('f_allowSolo')==='1',note:g('f_note'),stage:{on:!!(S.form.stage&&S.form.stage.on),rows:(S.form.stage&&S.form.stage.rows)||[],sets:playOut().sets,setsText:''},kind:g('f_kind')||'show',options:(o=>o.join()==='參加,請假'?[]:o)(splitOpts(g('f_options')))};
     if(!data.title||!data.date) return;
     if(S.uploading){say('照片還在上傳，請稍等一下再按「儲存」。');return}
     if(S.saving) return; S.saving=true; S.lastRoster=S.form.roster||null; S.lastSolos=S.form.soloIn||[];
