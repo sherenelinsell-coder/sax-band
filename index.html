@@ -217,7 +217,7 @@ button.whoon{background:var(--brass-soft);border-color:#f0d27a}
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1216-0946</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1216-0951</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -249,7 +249,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1216-0946';let vChecked=0;
+const APP_V='1216-0951';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -353,7 +353,7 @@ function vList(){
   const t=todayStr(), all=evList(), up=all.filter(e=>e.date>=t), past=all.filter(e=>e.date<t).reverse();
   if(!all.length) return `<p class="note">還沒有活動。按「新增活動」建立第一場，團員就能在這裡報名參加或請假。</p>`;
   return `<div class="list"><h3>🥕 即將到來</h3>${up.map(card).join('')||'<p class="note">目前沒有即將到來的活動。</p>'}
-    ${past.length?'<h3>已結束</h3>'+past.map(card).join(''):''}</div>`;
+    ${past.length?`<button class="dfold" data-act="pastfold" style="margin-top:8px">📁 已結束的活動（${past.length} 場）<small>${S.showPast?'收起來 ▴':'點開看 ▾'}</small></button>${S.showPast?past.map(card).join(''):''}`:''}</div>`;
 }
 function vDetail(e){
   const t=tally(e.id), d=parse(e.date);
@@ -754,6 +754,7 @@ document.addEventListener('click',async ev=>{
   if(a==='soloplus'){S.soloTitle=($('#s_title')||{}).value||'';S.soloOpen=!S.soloOpen;render(true);return}
   if(a==='solop'){S.soloTitle=($('#s_title')||{}).value||'';const P=S.soloP||(S.soloP=[]),n=b.dataset.n,x=P.indexOf(n);if(x<0)P.push(n);else P.splice(x,1);render(true);return}
   if(a==='solopo'){S.soloTitle=($('#s_title')||{}).value||'';const v=(($('#s_other')||{}).value||'').trim();if(v){const P=S.soloP||(S.soloP=[]);if(!P.includes(v))P.push(v)}render(true);return}
+  if(a==='pastfold'){S.showPast=!S.showPast;render(true);return}
   if(a==='mfold'){S.mf=S.mf||{};S.mf[e]=!S.mf[e];render(true);return}
   if(a==='sheet'){S.sheet=e;render(true);return}
   if(a==='sheetx'){S.sheet=null;render(true);return}
