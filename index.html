@@ -217,7 +217,7 @@ button.whoon{background:var(--brass-soft);border-color:#f0d27a}
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1216-0933</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1216-0937</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -249,7 +249,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1216-0933';let vChecked=0;
+const APP_V='1216-0937';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -720,9 +720,9 @@ function msgStart(e){const L=['🎷【活動報名】'+dayStr(e),'「'+e.title+'
   if(e.companion)L.push('👨‍👩‍👧 可以攜伴');
   L.push('','👉 活動簿報名（按「'+optsOf(e).slice(0,2).join('」或「')+'」）：',evLink(e),'（不方便用活動簿的，直接在下面接龍也可以）','',...chainList(e));
   return L.join('\n')}
-function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e),'「'+e.title+'」',...songsLine(e),''];
+function msgMid(e){const t=tally(e.id),L=['⏰【報名提醒】'+dayStr(e),'「'+e.title+'」',''];
   if(t.no.length)L.push('還沒回覆：'+t.no.map(m=>m.name).join('、'),'麻煩回覆一下，謝謝 🙏');else L.push('大家都回覆了，謝謝 🙏');
-  L.push('','👉 活動簿：',evLink(e),'（或直接在下面接龍）','',...chainList(e));return L.join('\n')}
+  L.push('','👉 曲目、場次、報名都在活動簿：',evLink(e),'','✍️ 不方便用活動簿的，直接在下面接龍：','',...chainList(e));return L.join('\n')}
 function msgSoon(e){const L=['📅【活動提醒】'+whenWord(e),'「'+e.title+'」','',...basics(e),...dressLines(e)];
   if(setsOf(e).length)L.push(...setsLines(e));else if((e.songs||[]).length)L.push('🎵 '+e.songs.join('、')+(e.songNote?'（'+e.songNote+'）':''));else if(e.songNote)L.push('🎵 '+e.songNote);
   if(stageOf(e))L.push('🎷 演奏站位已排好');
