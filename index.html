@@ -217,7 +217,7 @@ button.whoon{background:var(--brass-soft);border-color:#f0d27a}
   <div id="msg" class="warn" hidden></div>
   <div id="view"><p class="note">正在載入活動⋯ 載入後這裡會列出所有活動，點「參加」或「請假」就完成報名。</p></div>
   <img class="floor" src="scene.jpg" alt="" aria-hidden="true">
-  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1216-0951</span></span></p>
+  <p class="note" style="text-align:center"><a href="guide.html" style="color:var(--brass);font-weight:700">使用說明</a><br><span style="font-size:.8rem;color:var(--muted)">版本 <span id="appv">1219-1005</span></span></p>
 </div>
 <nav class="nav" role="tablist" aria-label="主要功能">
   <button data-tab="list" aria-selected="true"><img src="ic0.png" alt="" aria-hidden="true">活動總表<span class="badge" id="bd-list" hidden></span></button>
@@ -249,7 +249,7 @@ const newId=c=>c[0]+Date.now().toString(36)+Math.random().toString(36).slice(2,6
 const db={doc(path){const [col,id]=path.split('/');return {id,set:d=>write('set',col,id,d),update:d=>write('update',col,id,d),delete:()=>write('delete',col,id)}},
   collection(col){return {doc(id){return db.doc(col+'/'+(id||newId(col)))},add(d){const r=this.doc();return r.set(d).then(()=>r)}}}};
 function purge(f,v){for(const c of ['rsvps','solos','orders'])for(const k of Object.keys(S[c]))if(S[c][k][f]===v)delete S[c][k]}
-const APP_V='1216-0951';let vChecked=0;
+const APP_V='1219-1005';let vChecked=0;
 async function checkVersion(){if(Date.now()-vChecked<120000)return;vChecked=Date.now();
   try{const j=await (await fetch('version.json?'+Date.now(),{cache:'no-store'})).json();
     if(j.v&&j.v!==APP_V&&!S.form&&!S.pw&&!S.buyForm&&!S.saving){let done='';try{done=sessionStorage.getItem('sax-upd')||''}catch(e){}if(done!==j.v){try{sessionStorage.setItem('sax-upd',j.v)}catch(e){}location.replace(location.pathname+'?v='+j.v+location.hash)}}}catch(e){}}
@@ -301,25 +301,28 @@ function parseSets(text){const sets=[];let cur=null,mode='songs';
     if(pm&&cur){mode='people';const r=pm[2].trim();if(/app|接龍|全體|全部|所有|報名/i.test(r))cur.all=true;else if(r)cur.people.push(...r.split(/[、,，\s]+/).filter(Boolean));continue}
     const nm=line.match(/^\d{1,2}\s*[.、．)]\s*(.*)$/);
     if(nm&&cur){const v=nm[1].trim();if(!v)continue;if(mode==='people'){if(/app|接龍|全體|全部|所有/i.test(v))cur.all=true;else cur.people.push(v)}else cur.songs.push(v);continue}
-    const hm=line.match(/^(.+?)\s*:\s*(.*)$/);const tm=line.match(/^\d{1,2}:\d{2}/);
+    const hm=/:\s*$/.test(line)?[line,line.replace(/\s*:\s*$/,''),'']:line.match(/^(.+?)\s*:\s*(.*)$/);const tm=line.match(/^\d{1,2}:\d{2}/);
     if(hm||tm||!cur){let name=hm?hm[1]:line,rest=hm?hm[2].trim():'';name=name.replace(/曲目$/,'').trim();
-      const t=(name.match(/\d{1,2}:\d{2}(\s*[-~－]\s*\d{1,2}:\d{2})?/)||[''])[0];
+      const t=(name.match(/\d{1,2}:\d{2}(\s*[-~－]\s*\d{1,2}:\d{2})?/)||[''])[0];if(t&&name.replace(t,'').trim())name=name.replace(t,'').replace(/[（()）]/g,'').trim();
       cur={name:name,time:t,songs:[],people:[],all:false,note:''};sets.push(cur);mode='songs';
       if(rest){if(/app|接龍|全體/i.test(rest)&&/人員/.test(name))cur.all=true;else cur.songs.push(...rest.split(/[、,，]+/).map(x=>x.trim()).filter(Boolean))}continue}
     if(/app|接龍明細|全體/i.test(line)&&mode==='people'){cur.all=true;continue}
     cur.note+=(cur.note?' ':'')+line}
   return sets}
 const setsText=e=>{const st=e&&e.stage;if(!st||Array.isArray(st))return '';return st.setsText||(Array.isArray(st.prog)?st.prog.join('\n'):'')};
+const isGrp=n=>/^〔.*〕$/.test(n);
+const fmtWho=(w,f=x=>x)=>{if(w.length&&isGrp(w[0]))return w[0].slice(1,-1)+'：'+w.slice(1).map(f).join('、');return w.map(f).join('、')};
 function splitWho(v){const m=String(v).match(/^(.*?)\s*[（(]([^）)]*)[）)]\s*$/);if(!m)return [v,[]];const inner=m[2];
   const names=memList().map(x=>x.name);const hit=names.some(n=>inner.includes(n)||(n.length>=3&&inner.includes(n.slice(1))));
   if(!hit&&!/合奏|重奏|獨奏|老師/.test(inner))return [v,[]];
+  const gm=inner.match(/^([^:：]+)[:：](.+)$/);if(gm)return [m[1].trim(),['〔'+gm[1].trim()+'〕',...gm[2].split(/[、,，+＋&和與\s]+/).map(x=>x.trim()).filter(Boolean)]];
   return [m[1].trim(),inner.replace(/合奏|重奏|獨奏|演奏|吹奏/g,'').split(/[、,，+＋&和與\s]+/).map(x=>x.trim()).filter(Boolean)]}
 const normSet=x=>{const S0=x.songs||[],W0=x.who||[],I0=x.sids||[];const songs=[],who=[],sids=[];S0.forEach((t,i)=>{if(!t)return;sids.push(I0[i]||'');let w=Array.isArray(W0[i])?W0[i].filter(Boolean):[];if(!w.length&&!Array.isArray(x.who)){const sp=splitWho(t);t=sp[0];w=sp[1]}songs.push(t);who.push(w)});
   return {name:String(x.name||'').trim(),time:String(x.time||'').trim(),songs,who,sids,people:(x.people||[]).filter(Boolean),all:!!x.all,note:x.note||''}};
 const dropGone=x=>{if(!S.loaded||!x.sids.some(Boolean))return x;const keep=x.songs.map((t,i)=>!x.sids[i]||!!S.solos[x.sids[i]]);return {...x,songs:x.songs.filter((t,i)=>keep[i]),who:x.who.filter((t,i)=>keep[i]),sids:x.sids.filter((t,i)=>keep[i])}};
 const setsOf=e=>{const st=e&&e.stage;if(st&&!Array.isArray(st)&&Array.isArray(st.sets)&&st.sets.length)return st.sets.map(normSet).map(dropGone);return parseSets(setsText(e)).map(normSet)};
 const setLabel=(x,k)=>x.name||('第 '+(k+1)+' 場');
-const isMe=(n,ME)=>!!ME&&(n===ME||(n.length>=2&&ME.endsWith(n)));
+const isMe=(n,ME)=>!!ME&&(n===ME||(n.length>=2&&ME.endsWith(n))||(ME.length>=2&&n.endsWith(ME)));
 const progOf=e=>setsOf(e).map(x=>x.name);
 function mySets(e){const ME=myName();if(!ME)return [];const goes=e.id&&S.events[e.id]?tally(e.id).go.some(x=>x.m.name===ME):false;
   return setsOf(e).map((x,k)=>({x,k})).filter(({x})=>(x.all?goes:x.people.some(n=>isMe(n,ME)))||x.who.some(w=>w.some(n=>isMe(n,ME)))).map(({x,k})=>setLabel(x,k))}
@@ -405,7 +408,7 @@ function playEd(){const f=S.form;
   const card=(x,k)=>`<div class="setcard">${multi?`<div class="row" style="justify-content:space-between"><b class="setno">第 ${k+1} 場</b><span class="row">
     <button type="button" data-act="setmv" data-k="${k}" data-d="-1" aria-label="這場往前"${k?'':' disabled'}>↑</button><button type="button" data-act="setmv" data-k="${k}" data-d="1" aria-label="這場往後"${k<f.sets.length-1?'':' disabled'}>↓</button><button type="button" data-act="setdel" data-k="${k}">刪除這場</button></span></div>
     <div class="row setrow"><label>名稱<input data-sk="${k}" data-sf="name" value="${esc(x.name)}" placeholder="例：典禮前開場"></label><label class="tm">時間<input data-sk="${k}" data-sf="time" value="${esc(x.time)}" placeholder="例：17:15"></label></div>`:''}
-    <div class="lab">曲目</div>${x.songs.map((t,i)=>{const w=x.who[i]||[],open=S.form.wEdit===k+'-'+i;return `<div class="songrow"><div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(t)}${w.length?`<br><span class="songwho">👥 ${esc(w.join('、'))}</span>`:''}</span><button type="button" class="${w.length||open?'whoon':''}" data-act="ssw" data-k="${k}" data-i="${i}" aria-label="指定這首的演奏者" title="指定演奏者">👥</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="1" aria-label="下移"${i<x.songs.length-1?'':' disabled'}>↓</button><button type="button" data-act="ssdel" data-k="${k}" data-i="${i}" aria-label="刪除">✕</button></div>
+    <div class="lab">曲目</div>${x.songs.map((t,i)=>{const w=x.who[i]||[],open=S.form.wEdit===k+'-'+i;return `<div class="songrow"><div class="mem"><span class="no">${pad(i+1)}.</span><span class="n">${esc(t)}${w.length?`<br><span class="songwho">👥 ${esc(fmtWho(w))}</span>`:''}</span><button type="button" class="${w.length||open?'whoon':''}" data-act="ssw" data-k="${k}" data-i="${i}" aria-label="指定這首的演奏者" title="指定演奏者">👥</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="上移"${i?'':' disabled'}>↑</button><button type="button" data-act="ssmv" data-k="${k}" data-i="${i}" data-d="1" aria-label="下移"${i<x.songs.length-1?'':' disabled'}>↓</button><button type="button" data-act="ssdel" data-k="${k}" data-i="${i}" aria-label="刪除">✕</button></div>
       ${open?`<div class="whopick"><p class="note">只有部分人吹這首時才需要選（例如合奏），點名字選取：</p><div class="chips">${[...mem.map(m=>m.name),...w.filter(n=>!mem.some(m=>m.name===n))].map(n=>`<button type="button" class="chip${w.includes(n)?' sel':''}" data-act="sswp" data-k="${k}" data-i="${i}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
         <div class="row"><input id="sw_${k}_${i}" placeholder="非團員，例：侯老師" aria-label="其他演奏者" style="flex:1;min-width:0"><button type="button" data-act="sswadd" data-k="${k}" data-i="${i}">加入</button></div>
         <div class="row"><button type="button" class="pill on" data-act="ssw" data-k="${k}" data-i="${i}">完成</button>${w.length?`<button type="button" data-act="sswclr" data-k="${k}" data-i="${i}">改回大家一起</button>`:''}</div></div>`:''}</div>`}).join('')||'<p class="note">還沒有曲目</p>'}
@@ -646,7 +649,7 @@ function stageFull(eid){const st=stageOf(S.events[eid]);if(!st)return '';const M
 function setsHtml(e){const ss=setsOf(e);if(!ss.length)return '';const ME=myName();
   const single=ss.length===1&&!ss[0].name&&!ss[0].time;
   return `<section class="panel"><h3>${single?'🎵 曲目':'🎷 場次安排（'+ss.length+' 場）'}</h3>${ss.map((x,k)=>`<div class="setbox"${single?' style="border:0;padding:0;background:none"':''}>${single?'':`<div class="seth"><b>${k+1}. ${esc(setLabel(x,k))}</b>${x.time&&!x.name.includes(x.time)?`<span>${esc(x.time)}</span>`:''}</div>`}
-  ${x.songs.length?`<ol class="setsongs">${x.songs.map((t,i)=>`<li>${esc(t)}${(x.who[i]||[]).length?` <span class="songwho">👥 ${x.who[i].map(n=>isMe(n,ME)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、')}</span>`:''}</li>`).join('')}</ol>`:'<p class="note">曲目待定</p>'}
+  ${x.songs.length?`<ol class="setsongs">${x.songs.map((t,i)=>`<li>${esc(t)}${(x.who[i]||[]).length?` <span class="songwho">👥 ${fmtWho(x.who[i],n=>isMe(n,ME)?`<b class="meN">${esc(n)}</b>`:esc(n))}</span>`:''}</li>`).join('')}</ol>`:'<p class="note">曲目待定</p>'}
   ${(single&&x.all)||(!x.all&&!x.people.length&&x.who.some(w=>w.length))?'':`<p class="setp">👥 ${x.all?esc(setPeople(e,x)):x.people.length?x.people.map(n=>n===ME||(ME&&ME.endsWith(n)&&n.length>=2)?`<b class="meN">${esc(n)}</b>`:esc(n)).join('、'):'人員待定'}</p>`}${x.note?`<p class="note">${esc(x.note)}</p>`:''}</div>`).join('')}</section>`}
 function stageCard(e){if(!stageOf(e))return '';const o=S.mf&&S.mf[e.id];
   return `<div><button class="mfold" data-act="mfold" data-e="${e.id}">🎷 已排站位<small>${o?'收起來 ▴':'點開看 ▾'}</small></button>${o?`<button class="mini" data-act="sheet" data-e="${e.id}" aria-label="看大圖"><span style="display:block" data-stg="${e.id}" data-mini="1"></span><span class="mh">點圖看大圖 ›</span></button>`:''}</div>`}
@@ -705,7 +708,7 @@ function basics(e){const L=[];
 function dressLines(e){if(!e.dressF&&!e.dressM)return [];if(e.dressF&&e.dressF===e.dressM)return ['👔 服裝：'+e.dressF];
   return [...(e.dressF?['👗 女生：'+e.dressF]:[]),...(e.dressM?['👔 男生：'+e.dressM]:[])]}
 function setsLines(e){const ss=setsOf(e);if(!ss.length)return [];const NUM='①②③④⑤⑥⑦⑧⑨⑩';
-  const songL=x=>x.songs.map((t,i)=>'　'+(i+1)+'. '+t+((x.who[i]||[]).length?'（'+x.who[i].join('、')+'）':''));
+  const songL=x=>x.songs.map((t,i)=>'　'+(i+1)+'. '+t+((x.who[i]||[]).length?'（'+fmtWho(x.who[i])+'）':''));
   if(ss.length===1&&!ss[0].name&&!ss[0].time)return ['','🎵 曲目：',...(ss[0].songs.length?songL(ss[0]):['　待定'])];
   const L=['','🎷 場次安排'];
   ss.forEach((x,k)=>{L.push((NUM[k]||(k+1)+'.')+' '+setLabel(x,k)+(x.time&&!x.name.includes(x.time)?' '+x.time:'')+(x.all?'（全體）':''));
@@ -853,7 +856,7 @@ function parseInto(txt){
   const setLines=[];{let inSet=false;const keep=[];const SH=/^(上場時間|上場|場次安排|場次|流程|節目流程)\s*:/;
     for(const raw of lines){const l=raw.replace(/^[\s✅☑✔️⭐️▪•·\-–]+/u,'').trim();
       if(SH.test(l)){inSet=true;const r=l.replace(/^[^:]*:\s*/,'');if(r)setLines.push(r);continue}
-      if(/^.+?曲目\s*:/.test(l)&&!/^曲目/.test(l)&&!/^\d/.test(l)){inSet=true;setLines.push(l);continue}
+      if(/^.+?曲目\s*:/.test(l)&&!/^曲目/.test(l)&&!/^\d{1,2}\s*[.、．)]/.test(l)){inSet=true;setLines.push(l);continue}
       if(inSet){if(SET_LABEL.test(l)){inSet=false;keep.push(raw);continue}setLines.push(l);continue}
       keep.push(raw)}
     lines=keep}
